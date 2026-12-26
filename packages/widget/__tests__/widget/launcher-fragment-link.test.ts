@@ -195,6 +195,66 @@ describe("launcher: fragmentLink", () => {
     await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
   });
 
+  describe("once followed", () => {
+    it.each([
+      { hash: "#siteping=ID", left: "" },
+      { hash: "#tab=a%20b&siteping=ID,panel=0&x", left: "#tab=a%20b&x" },
+    ])("is removed from the URL, in place: $hash", async ({ hash, left }) => {
+      const entries = window.history.length;
+      window.history.replaceState({ router: 1 }, "", `/?q=a%20b${hash.replace("ID", first)}`);
+      start();
+
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      const { pathname, search, hash: now, href } = window.location;
+      expect(pathname + search + now).toBe(`/?q=a%20b${left}`);
+      expect(href.endsWith("#")).toBe(false);
+      expect(window.history.state).toEqual({ router: 1 });
+      expect(window.history.length).toBe(entries);
+    });
+
+    it("is removed for a closed feedback without a marker too", async () => {
+      window.history.replaceState(null, "", `/#siteping=${closed}`);
+      start({ showClosedMarkers: false });
+      await vi.waitFor(() => expect(window.location.hash).toBe(""));
+    });
+
+    it("stays when it matches no feedback", async () => {
+      window.history.replaceState(null, "", "/#siteping=nope");
+      start();
+      await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+      await idle();
+      expect(window.location.hash).toBe("#siteping=nope");
+    });
+
+    it("leaves the query's link in place", async () => {
+      window.history.replaceState(null, "", `/?siteping=${first}#top`);
+      start({ deepLink: true });
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      expect(window.location.search + window.location.hash).toBe(`?siteping=${first}#top`);
+    });
+
+    it.each([true, false])("can be followed again, once per click (watchNavigation: %s)", async (watchNavigation) => {
+      start({ watchNavigation });
+      await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+
+      for (const scrolls of [[first], [first, first]]) {
+        window.location.hash = `siteping=${first},panel=0`;
+        await vi.waitFor(() => expect(pinScrolls).toEqual(scrolls));
+        await idle();
+        expect(pinScrolls).toEqual(scrolls);
+        expect(window.location.hash).toBe("");
+      }
+    });
+
+    it("is followed again through a client-side router's pushState", async () => {
+      window.history.replaceState(null, "", `/#siteping=${first},panel=0`);
+      start();
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      window.history.pushState(null, "", `/#siteping=${first},panel=0`);
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first, first]));
+    });
+  });
+
   describe("with navigate=1", () => {
     afterEach(() => mockMatchMedia(false));
 

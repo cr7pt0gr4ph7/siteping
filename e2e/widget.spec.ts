@@ -1551,6 +1551,47 @@ test.describe("Go to annotation", () => {
     await expect(page.locator(".sp-detail--visible")).toContainText("Go to annotation feedback");
   });
 
+  test("removes a followed fragment link from the URL and keeps back and forward working", async ({
+    page,
+    browserName,
+  }) => {
+    const project = `e2e-${browserName}-fragment-history`;
+    const anchor = { cssSelector: "#target-element", xpath: "/html/body/div[2]/p", textSnippet: "", elementTag: "P" };
+    await seed(page, project, anchor);
+    await page.evaluate(async (projectName) => {
+      (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+      const { initSiteping } = await import("/widget.js" as string);
+      initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, fragmentLink: true });
+    }, project);
+    const pin = page.locator("#siteping-markers [data-feedback-id]");
+    await expect(pin).toBeVisible();
+    const id = await pin.getAttribute("data-feedback-id");
+    const base = `http://localhost:3999/?project=${project}`;
+    const follow = (hash: string) =>
+      page.evaluate((h) => {
+        window.location.hash = h;
+      }, hash);
+
+    await follow("one");
+    await follow(`siteping=${id},panel=0`);
+    await expect(page).toHaveURL(base);
+    await expect(pin).toBeInViewport();
+    await follow("two");
+
+    await page.goBack();
+    await expect(page).toHaveURL(base);
+    await page.goBack();
+    await expect(page).toHaveURL(`${base}#one`);
+    await page.goBack();
+    await expect(page).toHaveURL(base);
+    await page.goForward();
+    await expect(page).toHaveURL(`${base}#one`);
+    await page.goForward();
+    await expect(page).toHaveURL(base);
+    await page.goForward();
+    await expect(page).toHaveURL(`${base}#two`);
+  });
+
   test("scrolls to the stored offsets while the markers are hidden", async ({ page, browserName }) => {
     await seed(page, `e2e-${browserName}-goto-hidden`, {
       cssSelector: "#target-element",
