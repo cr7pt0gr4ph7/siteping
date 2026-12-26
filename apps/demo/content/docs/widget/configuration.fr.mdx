@@ -125,11 +125,19 @@ initSiteping({
   projectName: "my-project",
   defaultPanelScope: "all",
   canNavigateToPage: ({ url }) => url.startsWith("/docs/"),
-  navigateToPage: ({ url }) => router.push(url),
+  deepLink: true,
+  navigateToPage: ({ url, feedbackId }) => router.push(`${url}#siteping=${feedbackId},navigate=1`),
 });
 ```
 
-`url` est l'`url` du cadrage sous lequel le feedback a été laissé : le pathname, ou ce que votre `getPageScope` a renvoyé. Si ce n'est pas une adresse de votre site, convertissez-la dans `navigateToPage`. Le bouton ouvre la page ; il n'y fait pas défiler jusqu'à l'annotation.
+`url` est l'`url` du cadrage sous lequel le feedback a été laissé : le pathname, ou ce que votre `getPageScope` a renvoyé. Si ce n'est pas une adresse de votre site, convertissez-la dans `navigateToPage`.
+
+Sans `navigateToPage`, le bouton recharge entièrement la page cible. Pour y ouvrir aussi le feedback, activez [`deepLink`](#liens-vers-un-feedback) sur les deux pages :
+
+- Avec les liens par fragment, comme avec `deepLink: true`, il charge `<url>#siteping=<id>,navigate=1`.
+- Avec les liens par query string seuls, `deepLink: { query: true }`, il charge `<url>?siteping=<id>,navigate=1`. Si votre `getPageScope` inclut la query string, excluez-en ce paramètre, ou utilisez les liens par fragment.
+
+Sans `deepLink`, le bouton ouvre seulement la page. Votre propre `navigateToPage` décide pour elle-même : ajoutez le lien à l'URL, comme ci-dessus.
 
 > Les URL des feedbacks viennent de la personne qui les a envoyés. Le widget ne navigue jamais vers une URL qui n'est pas en http(s) une fois résolue par rapport à la page, et ne la transmet pas à vos fonctions, mais une URL absolue peut toujours mener à un autre site. Si n'importe qui peut envoyer un feedback, préférez à `true` une fonction qui vérifie la cible.
 

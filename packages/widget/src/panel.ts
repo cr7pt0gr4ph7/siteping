@@ -165,6 +165,8 @@ export class Panel {
   private readonly scopeAnnotationsByUrl: boolean;
   /** The host's say on "Go to annotation" across pages. Read at each use: `useSiteping` keeps it live. */
   private readonly pageNavigation: PageNavigation;
+  /** The address the default navigation loads for a feedback left on `url`. */
+  private readonly linkTo: (url: string, feedbackId: string) => string;
   /** Which feedback gets a marker: `scopeAnnotationsByUrl` and `showClosedMarkers`. */
   private readonly markerFilter: MarkerFilter;
   /** "page" = current url, "template" = url pattern, "all" = no scope filter */
@@ -190,6 +192,7 @@ export class Panel {
       showClosedMarkers?: boolean | undefined;
       defaultPanelScope?: SitepingConfig["defaultPanelScope"];
       pageNavigation?: PageNavigation | undefined;
+      linkTo?: (url: string, feedbackId: string) => string;
       panelActions?: readonly SitepingPanelAction[] | undefined;
       ownFeedback?: Pick<OwnFeedback, "ids" | "remove"> | undefined;
       resolveIdentity?: () => Promise<SitepingIdentity | null>;
@@ -202,6 +205,7 @@ export class Panel {
     this.getScope = options?.getScope ?? (() => ({ url: window.location.pathname, urlPattern: null }));
     this.scopeAnnotationsByUrl = options?.scopeAnnotationsByUrl ?? true;
     this.pageNavigation = options?.pageNavigation ?? {};
+    this.linkTo = options?.linkTo ?? ((url) => url);
     this.markerFilter = { byUrl: this.scopeAnnotationsByUrl, closed: options?.showClosedMarkers ?? true };
     // Anything but "all" opens on the page, an untyped caller's typo included
     this.initialScopeFilter = options?.defaultPanelScope === "all" ? "all" : "page";
@@ -1222,11 +1226,11 @@ export class Panel {
    * The URL is visitor input, so anything but http(s) is refused before the
    * host sees it: its router may well assign it to `location`.
    */
-  private canNavigateTo({ url }: FeedbackResponse): boolean {
+  private canNavigateTo({ url, id: feedbackId }: FeedbackResponse): boolean {
     if (!url.trim() || !safeHref(url)?.startsWith("http")) return false;
     try {
       const allowed = this.pageNavigation.canNavigateToPage;
-      return Boolean(typeof allowed === "function" ? allowed({ url }) : allowed);
+      return Boolean(typeof allowed === "function" ? allowed({ url, feedbackId }) : allowed);
     } catch (error) {
       this.reportActionError(error);
       return false;
@@ -1234,12 +1238,12 @@ export class Panel {
   }
 
   /** Navigate to `feedback`'s page, through the host's `navigateToPage` when set. Never rejects. */
-  private async navigateTo({ url }: FeedbackResponse): Promise<void> {
+  private async navigateTo({ url, id: feedbackId }: FeedbackResponse): Promise<void> {
     try {
       const navigate = this.pageNavigation.navigateToPage;
       // Awaited for an async callback, which a `void` signature accepts
-      if (navigate) await navigate({ url });
-      else window.location.assign(url);
+      if (navigate) await navigate({ url, feedbackId });
+      else window.location.assign(this.linkTo(url, feedbackId));
     } catch (error) {
       this.reportActionError(error);
     }

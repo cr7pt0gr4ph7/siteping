@@ -125,11 +125,19 @@ initSiteping({
   projectName: "my-project",
   defaultPanelScope: "all",
   canNavigateToPage: ({ url }) => url.startsWith("/docs/"),
-  navigateToPage: ({ url }) => router.push(url),
+  deepLink: true,
+  navigateToPage: ({ url, feedbackId }) => router.push(`${url}#siteping=${feedbackId},navigate=1`),
 });
 ```
 
-`url` is the `url` of the page scope the feedback was left under: the pathname, or what your `getPageScope` returned. If that isn't an address of your site, map it to one in `navigateToPage`. The button opens the page; it doesn't scroll to the annotation there.
+`url` is the `url` of the page scope the feedback was left under: the pathname, or what your `getPageScope` returned. If that isn't an address of your site, map it to one in `navigateToPage`.
+
+Without `navigateToPage`, the button does a full page load. To also open the feedback on arrival, enable [`deepLink`](#links-to-a-feedback) on both pages:
+
+- With fragment links on, as with `deepLink: true`, it loads `<url>#siteping=<id>,navigate=1`.
+- With query links alone, `deepLink: { query: true }`, it loads `<url>?siteping=<id>,navigate=1`. If your `getPageScope` includes the query string, leave this parameter out of it, or use fragment links.
+
+Without `deepLink`, the button only opens the page. Your own `navigateToPage` decides for itself: add the link to the URL, as above.
 
 > Feedback URLs come from whoever sent the feedback. The widget never navigates to one that isn't http(s) once resolved against the page, nor passes it to your functions, but an absolute URL can still lead to another site. If anyone can send feedback, prefer a function that checks the target over `true`.
 

@@ -85,14 +85,16 @@ describe("page navigation", () => {
     expectTypeOf(initSiteping).toBeCallableWith({
       projectName: "p",
       endpoint: "/api/siteping",
-      canNavigateToPage: ({ url }) => url.startsWith("/"),
+      canNavigateToPage: ({ url, feedbackId }) => url.startsWith("/") && feedbackId !== "",
       navigateToPage: ({ url }) => void url,
     });
     expectTypeOf(initSiteping).toBeCallableWith({ projectName: "p", store, canNavigateToPage: true });
     expectTypeOf<SitepingConfig["canNavigateToPage"]>().toEqualTypeOf<
-      boolean | ((options: { url: string }) => boolean) | undefined
+      boolean | ((options: { url: string; feedbackId: string }) => boolean) | undefined
     >();
-    expectTypeOf<SitepingConfig["navigateToPage"]>().toEqualTypeOf<((options: { url: string }) => void) | undefined>();
+    expectTypeOf<SitepingConfig["navigateToPage"]>().toEqualTypeOf<
+      ((options: { url: string; feedbackId: string }) => void) | undefined
+    >();
   });
 });
 

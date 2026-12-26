@@ -163,12 +163,11 @@ function readLink(params: string, { enabled, param }: NormalisedLink): string {
   return (enabled && new URLSearchParams(params).get(param)) || "";
 }
 
-/** The query string or fragment `params` without `param`. Leaves the others as written. */
-function withoutLink(params: string, param: string): string {
-  return params
-    .split("&")
-    .filter((part) => part && !new URLSearchParams(part).has(param))
-    .join("&");
+/** The query string or fragment `params` with `param` set to `value`, or removed. Leaves the others as written. */
+function withLink(params: string, param: string, value?: string): string {
+  const kept = params.split("&").filter((part) => part && !new URLSearchParams(part).has(param));
+  if (value !== undefined) kept.push(`${encodeURIComponent(param)}=${value}`);
+  return kept.join("&");
 }
 
 /**
@@ -499,6 +498,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
           showClosedMarkers,
           defaultPanelScope: config.defaultPanelScope,
           pageNavigation: config,
+          linkTo,
           panelActions: config.panelActions,
           ownFeedback: own,
           resolveIdentity,
@@ -704,6 +704,15 @@ export function launch(config: SitepingConfig): SitepingInstance {
   const initialScope = getScope();
   const initialOptions = markerQuery(initialScope, markerFilter);
   const linkOpts = normaliseDeepLinkOptions(config.deepLink);
+  /** `url` with a link to the feedback, when `deepLink` has the page there follow one. The fragment's comes first. */
+  const linkTo = (url: string, feedbackId: string): string => {
+    const part = (["hash", "search"] as const).find((p) => linkOpts[p].enabled);
+    if (!part) return url;
+    const target = new URL(url, document.baseURI);
+    const link = `${encodeURIComponent(feedbackId)},navigate=1`;
+    target[part] = withLink(target[part].slice(1), linkOpts[part].param, link);
+    return target.href;
+  };
   const currentLink = (part: LinkPart): string => readLink(window.location[part].slice(1), linkOpts[part]);
 
   // The last fragment link followed, and whether it was then dropped from the URL
@@ -717,7 +726,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
     if (link !== currentLink(part)) return;
     if (part === "hash") dropped = true;
     const url = new URL(window.location.href);
-    url[part] = withoutLink(url[part].slice(1), linkOpts[part].param);
+    url[part] = withLink(url[part].slice(1), linkOpts[part].param);
     window.history.replaceState(window.history.state, "", url);
   };
 

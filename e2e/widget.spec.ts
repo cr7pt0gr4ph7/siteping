@@ -1486,6 +1486,39 @@ test.describe("Go to annotation", () => {
     await expect(page).toHaveURL("http://localhost:3999/embed");
   });
 
+  for (const { options, url, link } of [
+    { options: { deepLink: { query: true } }, url: "/embed", link: "/embed?siteping=" },
+    { options: { deepLink: true }, url: "/embed", link: "/embed#siteping=" },
+    { options: { deepLink: { query: { param: "fb" } } }, url: "/embed?a=b%20c&fb=old", link: "/embed?a=b%20c&fb=" },
+    { options: { deepLink: { fragment: true } }, url: "/embed?a=1#top", link: "/embed?a=1#top&siteping=" },
+  ]) {
+    test(`loads a link to the feedback: ${link}<id>`, async ({ page, browserName }) => {
+      const project = `e2e-${browserName}-goto-link`;
+      const anchor = { cssSelector: "#target-element", xpath: "/html/body/main", textSnippet: "", elementTag: "MAIN" };
+      await seed(page, project, anchor, url);
+      await page.evaluate(
+        async ({ projectName, options }) => {
+          (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+          const { initSiteping } = await import("/widget.js" as string);
+          initSiteping({
+            endpoint: "/api/siteping",
+            projectName,
+            forceShow: true,
+            defaultPanelScope: "all",
+            canNavigateToPage: true,
+            ...options,
+          });
+        },
+        { projectName: project, options },
+      );
+      const found = await page.request.get(`http://localhost:3999/api/siteping?projectName=${project}`);
+      const id = (await found.json()).feedbacks[0].id;
+      await goToAnnotation(page);
+
+      await expect(page).toHaveURL(`http://localhost:3999${link}${id},navigate=1`);
+    });
+  }
+
   test("follows a fragment link clicked on the page", async ({ page, browserName }) => {
     const project = `e2e-${browserName}-fragment-link`;
     const anchor = { cssSelector: "#target-element", xpath: "/html/body/div[2]/p", textSnippet: "", elementTag: "P" };

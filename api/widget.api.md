@@ -614,6 +614,7 @@ class SitepingAuthError extends SitepingError<"AUTH"> {
 interface SitepingBaseConfig {
     accentColor?: string | undefined;
     canNavigateToPage?: ((options: {
+        feedbackId: string;
         url: string;
     }) => boolean) | boolean | undefined;
     captureDiagnostics?: DiagnosticsCaptureOptions | boolean | undefined;
@@ -628,6 +629,7 @@ interface SitepingBaseConfig {
     locale?: SitepingLocale | undefined;
     minViewportWidth?: number | undefined;
     navigateToPage?: ((options: {
+        feedbackId: string;
         url: string;
     }) => void) | undefined;
     onAnnotationEnd?: (() => void) | undefined;
