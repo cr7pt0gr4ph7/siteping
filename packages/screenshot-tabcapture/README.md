@@ -10,7 +10,7 @@ The `"tabcapture"` screenshot engine of the [SitePing](https://github.com/sitepi
 
 ## Usage
 
-`@siteping/widget` installs this package and loads it when `screenshotEngine` names `"tabcapture"`: there is nothing to install or import. To pass the engine yourself:
+`@siteping/widget` includes this engine and loads it when `screenshotEngine` names `"tabcapture"`: there is nothing to install or import. To pass the engine yourself:
 
 ```bash
 npm install @siteping/screenshot-tabcapture

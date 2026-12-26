@@ -181,8 +181,8 @@ export interface Html2CanvasEngineOptions {
 }
 
 /**
- * The built-in screenshot engines, with the options each takes. Each is a
- * package of its own, which the widget loads on first use.
+ * The built-in screenshot engines, with the options each takes. The widget
+ * loads one on first use. Each is also published as a package of its own.
  */
 export interface ScreenshotEngineOptions {
   /**

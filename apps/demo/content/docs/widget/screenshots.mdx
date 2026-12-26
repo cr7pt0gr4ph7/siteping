@@ -50,7 +50,7 @@ The next engine is tried when one isn't available, fails, gives nothing, or is *
 
 ### The engines as packages
 
-Each built-in engine is a package of its own. The widget installs both and downloads one only when it needs it, so the names above are all you need. Import an engine to use it inside [an engine of your own](#your-own-engine):
+Each built-in engine is also a package of its own. The widget includes both and downloads one only when it needs it, so the names above are all you need. Import an engine to use it inside [an engine of your own](#your-own-engine):
 
 ```ts
 import { createHtml2CanvasEngine } from "@siteping/screenshot-html2canvas";
@@ -73,7 +73,7 @@ initSiteping({
 | `@siteping/screenshot-tabcapture` | `createTabCaptureEngine()` |
 | `@siteping/screenshot-html2canvas` | `createHtml2CanvasEngine(options)`, with the options above |
 
-Add the packages you import to your own dependencies.
+Install the packages you import.
 
 ### Your own engine
 

@@ -50,7 +50,7 @@ Le moteur suivant est essayé quand un moteur n'est pas disponible, échoue, ne 
 
 ### Les moteurs en packages
 
-Chaque moteur intégré est un package à part. Le widget installe les deux et n'en télécharge un que lorsqu'il en a besoin : les noms ci-dessus suffisent. Importez un moteur pour vous en servir dans [votre propre moteur](#votre-propre-moteur) :
+Chaque moteur intégré est aussi un package à part. Le widget inclut les deux et n'en télécharge un que lorsqu'il en a besoin : les noms ci-dessus suffisent. Importez un moteur pour vous en servir dans [votre propre moteur](#votre-propre-moteur) :
 
 ```ts
 import { createHtml2CanvasEngine } from "@siteping/screenshot-html2canvas";
@@ -73,7 +73,7 @@ initSiteping({
 | `@siteping/screenshot-tabcapture` | `createTabCaptureEngine()` |
 | `@siteping/screenshot-html2canvas` | `createHtml2CanvasEngine(options)`, avec les options ci-dessus |
 
-Ajoutez les packages que vous importez à vos propres dépendances.
+Installez les packages que vous importez.
 
 ### Votre propre moteur
 

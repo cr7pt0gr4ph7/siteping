@@ -34,9 +34,10 @@ export default [
     gzip: true,
   },
   {
-    name: "Tab capture, on first annotation when enabled (lazy)",
-    path: "../screenshot-tabcapture/dist/index.js",
-    limit: "4 KB",
+    // Without html2canvas-pro, which stays external.
+    name: "Screenshot engines, both summed (lazy)",
+    path: lazyLoad(dir, "dist/index.js", /^dist-/),
+    limit: "5 KB",
     gzip: true,
   },
   {

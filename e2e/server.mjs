@@ -159,7 +159,6 @@ const HTML = `<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Siteping E2E Test Page</title>
-  <script type="importmap">{ "imports": { "@siteping/": "/@siteping/" } }</script>
   <style>
     body { font-family: system-ui; margin: 0; padding: 40px; background: #f5f5f5; }
     .hero { background: #fff; padding: 60px 40px; border-radius: 12px; margin-bottom: 20px; }
@@ -377,15 +376,6 @@ const server = createServer((req, res) => {
       res.end(readFileSync(filePath, "utf-8"));
       return;
     }
-  }
-
-  // The screenshot engines, which the ESM widget imports by package name: see
-  // the page's import map.
-  const enginePackage = /^\/@siteping\/(screenshot-(?:tabcapture|html2canvas))$/.exec(url.pathname)?.[1];
-  if (enginePackage) {
-    res.writeHead(200, { "Content-Type": "application/javascript" });
-    res.end(readFileSync(join(__dirname, `../packages/${enginePackage}/dist/index.js`), "utf-8"));
-    return;
   }
 
   // Serve HTML — accept ?project=xxx for per-browser isolation

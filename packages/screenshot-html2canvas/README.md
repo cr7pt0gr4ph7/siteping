@@ -10,7 +10,7 @@ The `"html2canvas"` screenshot engine of the [SitePing](https://github.com/sitep
 
 ## Usage
 
-`@siteping/widget` installs this package and loads it on the first screenshot, as its default engine: there is nothing to install or import. To set its options:
+`@siteping/widget` includes this engine and loads it on the first screenshot, as its default engine: there is nothing to install or import. To set its options:
 
 ```ts
 import { initSiteping } from "@siteping/widget";

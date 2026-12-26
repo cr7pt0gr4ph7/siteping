@@ -178,11 +178,8 @@ jobs:
   # `next` for a prerelease such as 1.0.0-rc.1, `latest` otherwise, so a
   # release candidate never becomes what `npm install` resolves to.
   # verify-publish checks the tags too.
-  #
-  # The widget goes after its two screenshot engines, as adapter-prisma goes
-  # after the server: the versions it pins must reach npm first.
   publish-widget:
-    needs: [release-please, build, publish-screenshot-tabcapture, publish-screenshot-html2canvas]
+    needs: [release-please, build]
     if: |
       !failure() && !cancelled() &&
       (needs.release-please.outputs.widget-release_created == 'true' ||
@@ -214,14 +211,6 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-
-      # The widget depends on its screenshot engines through `workspace:^`,
-      # which npm cannot resolve: pin the releases this commit carries.
-      - name: Pin the screenshot engine dependencies
-        run: |
-          npm pkg set "dependencies.@siteping/screenshot-tabcapture=^$(node -p 'require("../screenshot-tabcapture/package.json").version')"
-          npm pkg set "dependencies.@siteping/screenshot-html2canvas=^$(node -p 'require("../screenshot-html2canvas/package.json").version')"
-        working-directory: packages/widget
 
       - name: Publish @siteping/widget
         run: npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
@@ -622,17 +611,8 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      # Idempotent, unlike the other publish jobs: the widget waits for
-      # this one, so a rescue run (workflow_dispatch) must not fail it over a
-      # version that is already on npm.
       - name: Publish @siteping/screenshot-tabcapture
-        run: |
-          version=$(node -p 'require("./package.json").version')
-          if [ "$(npm view "@siteping/screenshot-tabcapture@$version" version 2>/dev/null)" = "$version" ]; then
-            echo "@siteping/screenshot-tabcapture@$version is already on npm, skipping"
-          else
-            npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
-          fi
+        run: npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
         working-directory: packages/screenshot-tabcapture
 
   publish-screenshot-html2canvas:
@@ -669,17 +649,8 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      # Idempotent, unlike the other publish jobs: the widget waits for
-      # this one, so a rescue run (workflow_dispatch) must not fail it over a
-      # version that is already on npm.
       - name: Publish @siteping/screenshot-html2canvas
-        run: |
-          version=$(node -p 'require("./package.json").version')
-          if [ "$(npm view "@siteping/screenshot-html2canvas@$version" version 2>/dev/null)" = "$version" ]; then
-            echo "@siteping/screenshot-html2canvas@$version is already on npm, skipping"
-          else
-            npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
-          fi
+        run: npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
         working-directory: packages/screenshot-html2canvas
 
   # Depends on no other @siteping package (it mirrors the server's hook types
