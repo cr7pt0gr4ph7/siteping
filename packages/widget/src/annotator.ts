@@ -97,8 +97,11 @@ export interface AnnotationComplete {
  */
 interface PopupSession {
   readonly clientId: string;
-  /** Captured on the first attempt (`undefined` until then) and reused on every retry. */
-  screenshot?: ScreenshotResult | null;
+  /**
+   * Captured on the first attempt (`undefined` until then) and reused on every
+   * retry, unless "Capture whole page" was changed in between.
+   */
+  screenshot?: { readonly wholeViewport: boolean; readonly image: ScreenshotResult | null };
 }
 
 function newPopupSession(): PopupSession {
@@ -165,8 +168,8 @@ export class Annotator {
     private readonly getFallbackTarget?: () => HTMLElement | null,
     screenshotEngine?: ScreenshotEngine | readonly ScreenshotEngine[],
   ) {
-    this.popup = new Popup(colors, t);
     this.screenshotEngines = resolveScreenshotEngines(enableScreenshot, screenshotEngine);
+    this.popup = this.buildPopup();
 
     this.bus.on("annotation:start", () => this.activate());
   }
@@ -200,7 +203,11 @@ export class Annotator {
     this.stalePopup = this.isActive || this.popup.isOpen;
     if (this.stalePopup) return;
     this.popup.destroy();
-    this.popup = new Popup(this.colors, this.t);
+    this.popup = this.buildPopup();
+  }
+
+  private buildPopup(): Popup {
+    return new Popup(this.colors, this.t, this.screenshotEngines.length > 0);
   }
 
   private activate(): void {
@@ -826,7 +833,7 @@ export class Annotator {
    */
   private async runSubmission(
     annotation: AnnotationPayload,
-    formResult: { type: FeedbackType; message: string },
+    formResult: { type: FeedbackType; message: string; wholeViewport?: boolean | undefined },
     rectBounds: DOMRect,
     session: PopupSession,
   ): Promise<void> {
@@ -837,10 +844,11 @@ export class Annotator {
     //
     // Nothing is awaited before this: the browser's share prompt needs the
     // click on Send this runs from.
-    if (session.screenshot === undefined) {
+    const wholeViewport = formResult.wholeViewport ?? false;
+    if (session.screenshot?.wholeViewport !== wholeViewport) {
       // The rect is in viewport coordinates of the selection moment — follow
       // any scroll since (revealSelection) so the capture frames the same content.
-      session.screenshot = await takeScreenshot(
+      const image = await takeScreenshot(
         new DOMRect(
           rectBounds.x + annotation.scrollX - window.scrollX,
           rectBounds.y + annotation.scrollY - window.scrollY,
@@ -848,9 +856,11 @@ export class Annotator {
           rectBounds.height,
         ),
         this.screenshotEngines,
+        wholeViewport,
       );
+      session.screenshot = { wholeViewport, image };
     }
-    const capture = session.screenshot;
+    const capture = session.screenshot.image;
 
     await new Promise<void>((resolve, reject) => {
       const cleanup = () => {

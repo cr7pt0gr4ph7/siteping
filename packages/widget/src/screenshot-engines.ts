@@ -82,11 +82,15 @@ function ignoreElement(node: object): boolean {
   return Boolean(element?.closest('siteping-widget, [data-siteping-ignore="true"]')) || isWidgetElement(node);
 }
 
-async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<ScreenshotResult | null> {
+async function runEngine(
+  resolved: ScreenshotEngine,
+  rect: DOMRect,
+  wholeViewport: boolean,
+): Promise<ScreenshotResult | null> {
   const created = isCustomEngine(resolved) ? resolved : createEngine(resolved);
   // No wait without a download: the prompt only opens on the visitor's click.
   const engine = created instanceof Promise ? await created : created;
-  const result = await engine.onScreenshot({ rect, ignoreElement, isWidgetElement });
+  const result = await engine.onScreenshot({ rect, wholeViewport, ignoreElement, isWidgetElement });
   if (!result) return null;
   const { checkScreenshotResult } = await import("./screenshot-result.js");
   return checkScreenshotResult(result);
@@ -96,7 +100,8 @@ async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<Scr
  * Take the screenshot with the first engine that works. One that isn't
  * available here, that the visitor refuses, that gives nothing or that fails
  * leaves its place to the next. Null when none is left: the feedback goes
- * without an image.
+ * without an image. `wholeViewport` asks for all of the visible page instead
+ * of the area around the rect.
  *
  * Call it from the visitor's click, with no wait in between: the first engine
  * may open a prompt that needs one.
@@ -104,10 +109,11 @@ async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<Scr
 export async function takeScreenshot(
   rect: DOMRect,
   engines: readonly ScreenshotEngine[],
+  wholeViewport = false,
 ): Promise<ScreenshotResult | null> {
   for (const engine of engines) {
     try {
-      const screenshot = await runEngine(engine, rect);
+      const screenshot = await runEngine(engine, rect, wholeViewport);
       if (screenshot) return screenshot;
     } catch (err) {
       const name = isCustomEngine(engine) ? "(custom)" : `"${engine.engine}"`;

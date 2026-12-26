@@ -25,10 +25,10 @@
  */
 
 /**
- * The `tabcapture` screenshot engine: the area around the annotation, cut out
- * of one frame of the tab the visitor shares in the browser's own prompt
- * (`getDisplayMedia`), so the image holds the pixels on their screen instead
- * of a re-rendering of the DOM.
+ * The `tabcapture` screenshot engine: the area around the annotation, or the
+ * whole visible page when the visitor asks for it, cut out of one frame of the
+ * tab they share in the browser's own prompt (`getDisplayMedia`), so the image
+ * holds the pixels on their screen instead of a re-rendering of the DOM.
  *
  * The mechanism is FixThisPlz's: the prompt suggests this tab, a
  * CaptureController keeps this page in front, the widget is hidden while a
@@ -44,7 +44,7 @@
 import { type ScreenshotContext, type ScreenshotRegion, type ScreenshotResult, screenshotArea } from "@siteping/core";
 
 /** What the capture needs to know from the widget. */
-type CaptureContext = Pick<ScreenshotContext, "rect" | "isWidgetElement">;
+type CaptureContext = Pick<ScreenshotContext, "rect" | "wholeViewport" | "isWidgetElement">;
 
 /** One step: starting the video, or the wait for one frame. */
 const STEP_TIMEOUT_MS = 5000;
@@ -374,13 +374,14 @@ function viewport(): Area {
 
 /**
  * Asks the visitor to share the tab and returns the area around the annotation
- * from one frame of it, as far as the viewport shows it. Rejects when they
- * refuse, when they share a window or a screen, and on any failure.
+ * from one frame of it, as far as the viewport shows it; with `wholeViewport`,
+ * all that the viewport shows. Rejects when they refuse, when they share a
+ * window or a screen, and on any failure.
  *
  * Reach it from the visitor's click with no wait in between: the browser only
  * opens the prompt on a user gesture.
  */
-export async function captureTab({ rect, isWidgetElement }: CaptureContext): Promise<ScreenshotResult> {
+export async function captureTab({ rect, wholeViewport, isWidgetElement }: CaptureContext): Promise<ScreenshotResult> {
   const { CaptureController } = globalThis as unknown as CaptureGlobals;
   // Sharing another tab or window must not bring it to the front: this page
   // would stop painting.
@@ -415,7 +416,10 @@ export async function captureTab({ rect, isWidgetElement }: CaptureContext): Pro
         height: rect.height,
       };
       const area = areaInTab(toArea(now), window);
-      const picture = areaInTab(intersect(toArea(screenshotArea(now)), viewport()), window);
+      const picture = areaInTab(
+        wholeViewport ? viewport() : intersect(toArea(screenshotArea(now)), viewport()),
+        window,
+      );
       if (!area || !picture) throw new Error("The page is in a frame of another origin");
       const visible = visibleArea();
       return { visible, area, crop: intersect(picture, visible) };
@@ -425,7 +429,7 @@ export async function captureTab({ rect, isWidgetElement }: CaptureContext): Pro
       const place = measure();
       const { visible, crop } = place;
       const region = regionIn(crop, place.area);
-      if (!region) throw new Error("The annotated area is out of view");
+      if (isEmpty(crop) || (!region && !wholeViewport)) throw new Error("The annotated area is out of view");
       const frame = await grabFreshFrame(track, performance.now());
       try {
         // Moved in between: the frame may show another state than the one measured.

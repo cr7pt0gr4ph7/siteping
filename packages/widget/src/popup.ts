@@ -3,7 +3,7 @@ import { EASE_OUT, POPUP_HIDE_TRANSITION_MS, Z_INDEX_MAX } from "./constants.js"
 import { el, focusRing, isMacPlatform, parseSvg, pressable, setText } from "./dom-utils.js";
 import { addSurfaceKeydownListener, isolateFromHost, setSurfaceInert } from "./host-isolation.js";
 import type { TFunction, Translations } from "./i18n/index.js";
-import { ICON_BUG, ICON_CHANGE, ICON_OTHER, ICON_QUESTION } from "./icons.js";
+import { ICON_BUG, ICON_CHANGE, ICON_FULLSCREEN, ICON_OTHER, ICON_QUESTION } from "./icons.js";
 import {
   computePopupPosition,
   NO_VIEWPORT_INSETS,
@@ -38,6 +38,8 @@ const MATERIAL_BLUR = "blur(30px) saturate(180%)";
 interface PopupResult {
   type: FeedbackType;
   message: string;
+  /** "Capture whole page" was on. Undefined when the popup doesn't offer it. */
+  wholeViewport?: boolean | undefined;
 }
 
 interface TypeOption {
@@ -73,6 +75,8 @@ export class Popup {
   private typeRow: HTMLElement;
   private submitLabel: HTMLSpanElement;
   private hint: HTMLElement;
+  /** The "Capture whole page" toggle. Null when no screenshot is taken. */
+  private readonly wholePageBtn: HTMLButtonElement | null;
   private resolve: ((result: PopupResult | null) => void) | null = null;
   private previouslyFocused: HTMLElement | null = null;
   /** Removes the focus trap `show()` installs (see `addSurfaceKeydownListener`). */
@@ -115,6 +119,8 @@ export class Popup {
   constructor(
     private readonly colors: ThemeColors,
     private readonly t: TFunction,
+    /** Screenshots are on: offer to capture the whole page. */
+    offerWholePage = false,
   ) {
     this.root = el("div", {
       style: /* css */ `
@@ -231,13 +237,18 @@ export class Popup {
     this.textarea.addEventListener("input", () => {
       this.updateSubmitState();
     });
-    this.textarea.addEventListener("keydown", (e) => {
+    const submitOnShortcut = (e: KeyboardEvent) => {
       if (this.submittingState) return;
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         this.submit();
       }
-    });
+    };
+    this.textarea.addEventListener("keydown", submitOnShortcut);
+
+    this.wholePageBtn = offerWholePage ? this.buildWholePageToggle() : null;
+    // A click leaves the focus on the toggle: the shortcut must send from there too.
+    this.wholePageBtn?.addEventListener("keydown", submitOnShortcut);
 
     // Button row
     const btnRow = el("div", { style: "display:flex;justify-content:flex-end;gap:8px;margin-top:12px;" });
@@ -291,6 +302,7 @@ export class Popup {
     pressable(this.submitBtn);
     focusRing(this.cancelBtn, this.colors.accent);
     focusRing(this.submitBtn, this.colors.accent);
+    if (this.wholePageBtn) btnRow.appendChild(this.wholePageBtn);
     btnRow.appendChild(this.cancelBtn);
     btnRow.appendChild(this.submitBtn);
 
@@ -306,6 +318,30 @@ export class Popup {
     this.applyLabels();
   }
 
+  /** The "Capture whole page" toggle: an icon at the start of the button row, named by its tooltip. */
+  private buildWholePageToggle(): HTMLButtonElement {
+    const btn = document.createElement("button");
+    btn.style.cssText = /* css */ `
+      width:34px;height:34px;padding:0;margin-right:auto;flex-shrink:0;
+      border:none;border-radius:9999px;cursor:pointer;
+      display:inline-flex;align-items:center;justify-content:center;
+      transition:${CONTROL_TRANSITION};
+    `;
+    const icon = parseSvg(ICON_FULLSCREEN);
+    icon.style.cssText = "width:18px;height:18px;flex-shrink:0;";
+    btn.appendChild(icon);
+    btn.addEventListener("click", () => {
+      if (!this.submittingState) this.setWholePage(!this.wholePageOn);
+    });
+    btn.addEventListener("mouseenter", () => {
+      if (!this.submittingState && canHover()) this.paintWholePage(true);
+    });
+    btn.addEventListener("mouseleave", () => this.paintWholePage());
+    pressable(btn);
+    focusRing(btn, this.colors.accent);
+    return btn;
+  }
+
   /**
    * Re-read every `t(...)`-derived label, placeholder, and aria-label from
    * the active translation function. Idempotent — call after the locale
@@ -319,10 +355,10 @@ export class Popup {
   /**
    * Walk the already-built DOM and bind every translation-derived string —
    * the dialog `aria-label`, the four type-button labels, the textarea
-   * `placeholder` + `aria-label`, the `⌘+Enter` / `Ctrl+Enter` hint, and the
-   * cancel/submit `textContent`. The single source of truth for which node
-   * gets which `t()` string, shared by the constructor and `refreshLabels()`
-   * so the two can never drift.
+   * `placeholder` + `aria-label`, the `⌘+Enter` / `Ctrl+Enter` hint, the
+   * whole-page toggle's tooltip, and the cancel/submit `textContent`. The
+   * single source of truth for which node gets which `t()` string, shared by
+   * the constructor and `refreshLabels()` so the two can never drift.
    */
   private applyLabels(): void {
     this.root.setAttribute("aria-label", this.t("popup.ariaLabel"));
@@ -341,6 +377,10 @@ export class Popup {
     this.textarea.setAttribute("aria-label", this.t("popup.textareaAria"));
 
     setText(this.hint, isMacPlatform() ? this.t("popup.submitHintMac") : this.t("popup.submitHintOther"));
+    if (this.wholePageBtn) {
+      this.wholePageBtn.title = this.t("popup.wholePage");
+      this.wholePageBtn.setAttribute("aria-label", this.t("popup.wholePage"));
+    }
     setText(this.cancelBtn, this.t("popup.cancel"));
     // Target the label <span>, not the button — the button also hosts the
     // submitting-state spinner, which `setText` on the button would erase.
@@ -393,6 +433,10 @@ export class Popup {
       this.paintCancel(false);
       this.submitBtn.style.background = this.colors.accent;
       this.hint.style.display = touch ? "none" : "";
+      if (this.wholePageBtn) {
+        this.wholePageBtn.style.height = this.wholePageBtn.style.width = buttonHeight;
+        this.setWholePage(false);
+      }
       this.root.style.transform = this.hiddenTransform();
       setSurfaceInert(this.root, false);
       this.root.style.display = "block";
@@ -406,7 +450,7 @@ export class Popup {
         if (e.key === "Tab") {
           const focusableEls = Array.from(
             this.root.querySelectorAll<HTMLElement>(
-              'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+              'button:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
             ),
           );
           if (focusableEls.length === 0) return;
@@ -587,6 +631,31 @@ export class Popup {
       : "none";
   }
 
+  private get wholePageOn(): boolean {
+    return this.wholePageBtn?.getAttribute("aria-pressed") === "true";
+  }
+
+  private setWholePage(on: boolean): void {
+    this.wholePageBtn?.setAttribute("aria-pressed", String(on));
+    this.paintWholePage();
+  }
+
+  /** Cancel's grey fill while off; tinted and ringed in the accent while on, like a picked category. */
+  private paintWholePage(hover = false): void {
+    if (!this.wholePageBtn) return;
+    const { accent, surface, textSecondary } = this.colors;
+    const style = this.wholePageBtn.style;
+    if (this.wholePageOn) {
+      style.background = `color-mix(in srgb, ${accent} 15%, ${surface.row})`;
+      style.color = `color-mix(in srgb, ${accent} 78%, ${surface.inkMix})`;
+      style.boxShadow = `inset 0 0 0 1.5px ${accent}`;
+      return;
+    }
+    style.background = hover || this.sheet ? surface.fillStrong : surface.fill;
+    style.color = textSecondary;
+    style.boxShadow = "none";
+  }
+
   /** Cancel's grey fill, a step stronger on hover and on the sheet (it sits on grouped grey there). */
   private paintCancel(hover: boolean): void {
     const { surface } = this.colors;
@@ -607,7 +676,11 @@ export class Popup {
     if (this.submittingState) return;
     if (!this.textarea.value.trim()) return;
 
-    const result: PopupResult = { type: this.selectedType ?? "other", message: this.textarea.value.trim() };
+    const result: PopupResult = {
+      type: this.selectedType ?? "other",
+      message: this.textarea.value.trim(),
+      wholeViewport: this.wholePageBtn ? this.wholePageOn : undefined,
+    };
 
     if (!this.onSubmit) {
       // Legacy fire-and-forget path: resolve immediately and hide.
@@ -674,9 +747,10 @@ export class Popup {
     this.cancelBtn.style.cursor = "not-allowed";
     this.cancelBtn.style.pointerEvents = "none";
 
-    // Textarea + type buttons: read-only
+    // Textarea + whole-page toggle + type buttons: read-only
     this.textarea.disabled = true;
     this.textarea.style.opacity = "0.6";
+    this.freezeWholePage(true);
     const typeButtons = this.typeRow.querySelectorAll<HTMLButtonElement>("button");
     for (const btn of typeButtons) {
       btn.disabled = true;
@@ -705,9 +779,10 @@ export class Popup {
     this.cancelBtn.style.cursor = "pointer";
     this.cancelBtn.style.pointerEvents = "auto";
 
-    // Textarea + type buttons
+    // Textarea + whole-page toggle + type buttons
     this.textarea.disabled = false;
     this.textarea.style.opacity = "1";
+    this.freezeWholePage(false);
     const typeButtons = this.typeRow.querySelectorAll<HTMLButtonElement>("button");
     for (const btn of typeButtons) {
       btn.disabled = false;
@@ -717,6 +792,13 @@ export class Popup {
 
     // Recompute submit enabled state from the (preserved) form fields
     this.updateSubmitState();
+  }
+
+  private freezeWholePage(frozen: boolean): void {
+    if (!this.wholePageBtn) return;
+    this.wholePageBtn.disabled = frozen;
+    this.wholePageBtn.style.cursor = frozen ? "not-allowed" : "pointer";
+    this.wholePageBtn.style.opacity = frozen ? "0.6" : "1";
   }
 
   /**

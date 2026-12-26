@@ -1511,6 +1511,116 @@ describe("Popup platform detection", () => {
 });
 
 // ---------------------------------------------------------------------------
+// "Capture whole page"
+// ---------------------------------------------------------------------------
+
+describe("Popup whole-page toggle", () => {
+  let popup: Popup;
+  const toggle = () =>
+    document.querySelector<HTMLButtonElement>(`[role="dialog"] button[title="${t("popup.wholePage")}"]`)!;
+  const isOn = () => toggle().getAttribute("aria-pressed") === "true";
+  const textarea = () => document.querySelector("textarea")!;
+  const write = () => {
+    textarea().value = "Broken";
+    textarea().dispatchEvent(new Event("input"));
+  };
+  const ctrlEnter = (target: HTMLElement) =>
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+
+  beforeEach(() => {
+    popup = new Popup(colors, t, true);
+  });
+  afterEach(() => {
+    popup.destroy();
+    mockMediaQueries([]);
+  });
+
+  it("is only there when screenshots are on", () => {
+    expect(toggle()).not.toBeNull();
+    popup.destroy();
+    popup = new Popup(colors, t);
+    expect(toggle()).toBeNull();
+  });
+
+  it("is an icon at the start of the button row, named by its tooltip", () => {
+    expect(toggle().querySelector("svg")).not.toBeNull();
+    expect(toggle().textContent).toBe("");
+    expect(toggle().getAttribute("aria-label")).toBe(t("popup.wholePage"));
+    expect(toggle().style.marginRight).toBe("auto");
+    expect(Array.from(toggle().parentElement!.children, (child) => child.textContent)).toEqual([
+      "",
+      t("popup.cancel"),
+      t("popup.submit"),
+    ]);
+  });
+
+  it("follows the language when its dictionary arrives", () => {
+    popup.destroy();
+    let label = t("popup.wholePage");
+    popup = new Popup(colors, (key) => (key === "popup.wholePage" ? label : t(key)), true);
+    const button = toggle();
+    label = "Another language";
+    popup.refreshLabels();
+    expect(button.title).toBe(label);
+    expect(button.getAttribute("aria-label")).toBe(label);
+  });
+
+  it("looks different while on, and switches off again", () => {
+    void popup.show(makeBounds());
+    const off = toggle().style.boxShadow;
+    toggle().click();
+    expect(isOn()).toBe(true);
+    expect(toggle().style.boxShadow).not.toBe(off);
+    toggle().click();
+    expect(isOn()).toBe(false);
+    expect(toggle().style.boxShadow).toBe(off);
+  });
+
+  it("goes with the result, and starts off each time", async () => {
+    const first = popup.show(makeBounds());
+    expect(isOn()).toBe(false);
+    toggle().click();
+    write();
+    ctrlEnter(textarea());
+    expect(await first).toEqual({ type: "other", message: "Broken", wholeViewport: true });
+
+    const second = popup.show(makeBounds());
+    expect(isOn()).toBe(false);
+    write();
+    ctrlEnter(textarea());
+    expect(await second).toMatchObject({ wholeViewport: false });
+  });
+
+  it("sends with Ctrl+Enter from the toggle too, where a click leaves the focus", async () => {
+    const shown = popup.show(makeBounds());
+    write();
+    ctrlEnter(toggle());
+    expect(await shown).toMatchObject({ message: "Broken" });
+  });
+
+  it("is frozen while sending, and keeps its state for a retry", async () => {
+    let fail = () => {};
+    void popup.show(makeBounds(), () => new Promise((_, reject) => (fail = () => reject(new Error("offline")))));
+    toggle().click();
+    write();
+    ctrlEnter(textarea());
+    expect(toggle().disabled).toBe(true);
+    fail();
+    await vi.waitFor(() => expect(toggle().disabled).toBe(false));
+    expect(isOn()).toBe(true);
+  });
+
+  it("stays on touch screens, finger-sized, without the keyboard hint", () => {
+    mockMediaQueries(PHONE_MEDIA);
+    void popup.show(makeBounds());
+    expect(toggle().style.width).toBe("48px");
+    expect(toggle().style.height).toBe("48px");
+    const hint = document.querySelector("textarea")!.nextElementSibling as HTMLElement;
+    expect(hint.style.display).toBe("none");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Phone layout — bottom sheet
 // ---------------------------------------------------------------------------
 

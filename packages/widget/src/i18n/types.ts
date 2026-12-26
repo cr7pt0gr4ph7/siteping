@@ -72,6 +72,7 @@ export interface Translations {
   "popup.textareaAria": string;
   "popup.submitHintMac": string;
   "popup.submitHintOther": string;
+  "popup.wholePage": string;
   "popup.ariaLabel": string;
   "popup.cancel": string;
   "popup.submit": string;

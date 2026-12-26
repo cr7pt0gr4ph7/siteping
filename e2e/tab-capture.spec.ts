@@ -66,7 +66,7 @@ async function answerPrompt(page: Page, answer: "refuse" | "window"): Promise<vo
   }, answer);
 }
 
-async function annotate(page: Page, project: string) {
+async function annotate(page: Page, project: string, { wholePage = false } = {}) {
   await page.locator(".sp-fab").click();
   await page.locator('[data-item-id="annotate"]').click();
   await page.mouse.move(TARGET.x, TARGET.y);
@@ -76,6 +76,7 @@ async function annotate(page: Page, project: string) {
   const popup = page.locator('[role="dialog"][data-siteping-ignore]');
   await popup.locator("button[data-type='bug']").click();
   await popup.locator("textarea").fill("Tab capture");
+  if (wholePage) await popup.getByRole("button", { name: "Capture whole page" }).click();
   await popup.getByRole("button", { name: "Send" }).click();
   await page.locator(".sp-input").first().fill("Test User");
   await page.locator(".sp-input").nth(1).fill("test@example.com");
@@ -179,6 +180,44 @@ test("pictures the area around the annotation without the widget or the masked e
   // Shown again at once: its 5 s transition would still be running.
   expect(await page.locator("#secret").evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
 });
+
+for (const engine of ["tabcapture", "html2canvas"]) {
+  test(`pictures the whole viewport with ${engine} when the visitor asks for it`, async ({ page }) => {
+    const project = `e2e-whole-page-${engine}`;
+    // html2canvas-pro is embedded in the script bundle only.
+    await open(page, project, `/?script=1&screenshot=${engine}`);
+    await paintPage(page, { masked: true });
+    const { screenshotDataUrl, screenshotRegion } = await annotate(page, project, { wholePage: true });
+
+    const { size } = await readImage(page, screenshotDataUrl, {});
+    expect(size.width / size.height).toBeCloseTo(1280 / 720, 1);
+    const at = (x: number, y: number): [number, number] => [
+      Math.round((x * size.width) / 1280),
+      Math.round((y * size.height) / 720),
+    ];
+    const points = {
+      target: at(450, 260),
+      outside: at(290, 260),
+      secret: at(650, 220),
+      toolbar: at(640, 30),
+      fab: at(1240, 680),
+      corner: at(5, 714),
+    };
+    const { colors } = await readImage(page, screenshotDataUrl, points);
+    expect(colors).toEqual({
+      target: "blue",
+      outside: "green",
+      secret: "green",
+      toolbar: "green",
+      fab: "green",
+      corner: "green",
+    });
+    expect(screenshotRegion.xPct).toBeCloseTo(TARGET.x / 1280, 2);
+    expect(screenshotRegion.yPct).toBeCloseTo(TARGET.y / 720, 2);
+    expect(screenshotRegion.wPct).toBeCloseTo(TARGET.width / 1280, 2);
+    expect(screenshotRegion.hPct).toBeCloseTo(TARGET.height / 720, 2);
+  });
+}
 
 test("works on a page with a strict Content Security Policy", async ({ page }) => {
   const project = "e2e-tab-capture-csp";

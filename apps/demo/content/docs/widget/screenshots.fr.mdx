@@ -74,6 +74,7 @@ initSiteping({
 Elle reçoit :
 
 - `rect` : la zone annotée (`x`, `y`, `width`, `height`), en pixels CSS depuis le coin supérieur gauche de la fenêtre d'affichage.
+- `wholeViewport` : `true` quand le client a activé [Capturer toute la page](#toute-la-page-visible) : montrez tout ce qu'affiche la fenêtre, pas seulement la zone annotée.
 - `ignoreElement(node)` : `true` pour le widget lui-même et pour les [éléments masqués](#masquer-les-données-sensibles). **C'est à votre moteur de les exclure** : le widget ne peut pas vérifier l'image.
 - `isWidgetElement(node)` : `true` pour le widget seulement, pour un moteur qui traite différemment le widget et les éléments masqués.
 
@@ -106,6 +107,12 @@ Avec les deux :
 - Une `screenshotRegion` — la position de l'annotation dans l'image, exprimée en fractions — voyage avec elle, pour que les dashboards puissent redessiner le rectangle par-dessus la capture.
 - Un `screenshotEngine` voyage aussi avec elle : le moteur qui a pris l'image, `"html2canvas"`, `"tabcapture"` ou le nom que donne votre propre moteur. Il est dans la requête que le widget envoie ; le serveur ne l'enregistre pas.
 - Capturée **une seule fois** par envoi, et réutilisée à chaque réessai.
+
+### Toute la page visible
+
+Quand les captures sont activées, le formulaire de commentaire a un bouton à icône **Capturer toute la page**, à gauche des boutons Annuler et Envoyer. Quand il est activé, l'image montre tout ce qui est visible dans la fenêtre du navigateur au lieu de la zone autour de l'annotation, avec les deux moteurs ; ce qui se trouve plus bas dans la page n'y est pas. La place de l'annotation dans l'image est conservée : les dashboards la mettent toujours en évidence. Le bouton est désactivé au début de chaque annotation.
+
+`html2canvas` réduit l'image à 1200 pixels de large : augmentez [`maxWidth`](#options-des-moteurs) si le petit texte doit rester lisible.
 
 ## Masquer les données sensibles
 

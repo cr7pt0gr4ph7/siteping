@@ -73,6 +73,7 @@ export const fr: Translations = {
   "popup.textareaAria": "Message de feedback",
   "popup.submitHintMac": "\u2318+Entr\u00e9e pour envoyer",
   "popup.submitHintOther": "Ctrl+Entr\u00e9e pour envoyer",
+  "popup.wholePage": "Capturer toute la page",
   "popup.cancel": "Annuler",
   "popup.submit": "Envoyer",
 
