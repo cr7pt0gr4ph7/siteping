@@ -400,7 +400,8 @@ export interface SitepingBaseConfig {
   deepLink?: boolean | SitepingDeepLinkOptions | undefined;
   /**
    * `deepLink` through the URL's fragment: `/some/page#siteping=<id>`, with
-   * the same `,panel=0` / `,panel=1` suffix and the same effect. The fragment
+   * the same `panel` and `navigate` suffixes and the same effect. On phones,
+   * `,navigate=1` also closes a panel that is already open. The fragment
    * never reaches the server, and following such a link within a page doesn't
    * reload it. Independent of `deepLink`: enable either or both. When the URL
    * holds both links at load, the fragment's wins.
