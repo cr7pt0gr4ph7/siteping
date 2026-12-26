@@ -151,6 +151,7 @@ describe("captureAnnotatedScreenshot — capture rect and region", () => {
       dataUrl: "data:image/jpeg;base64,STUB",
       // 60/220 = 0.2727…, 100/220 = 0.4545…
       region: { xPct: 0.2727, yPct: 0.2727, wPct: 0.4545, hPct: 0.4545 },
+      engine: "html2canvas",
     });
   });
 
@@ -326,6 +327,7 @@ describe("createHtml2CanvasEngine", () => {
     expect(await createHtml2CanvasEngine().onScreenshot(context)).toEqual({
       dataUrl: "data:image/jpeg;base64,STUB",
       region: { xPct: 0.2727, yPct: 0.2727, wPct: 0.4545, hPct: 0.4545 },
+      engine: "html2canvas",
     });
     expect(lastCaptureOptions()).toMatchObject({ x: 440, y: 440, width: 220, height: 220 });
   });

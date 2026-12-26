@@ -80,7 +80,10 @@ describe("SitepingConfig discriminated union", () => {
         store,
         screenshotEngine: [
           { engine: "tabcapture" },
-          { onScreenshot: async ({ rect }) => (rect.width > 0 ? { dataUrl: "data:image/png;base64,AA" } : null) },
+          {
+            onScreenshot: async ({ rect }) =>
+              rect.width > 0 ? { dataUrl: "data:image/png;base64,AA", engine: "mine" } : null,
+          },
           { engine: "html2canvas", options: { quality: 0.7 } },
         ],
       },

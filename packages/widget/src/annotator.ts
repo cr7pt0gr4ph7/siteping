@@ -81,6 +81,8 @@ export interface AnnotationComplete {
    * place is unknown.
    */
   screenshotRegion?: ScreenshotRegion | null | undefined;
+  /** The engine that took the image. Null whenever `screenshotDataUrl` is null. */
+  screenshotEngine?: string | null | undefined;
 }
 
 /**
@@ -891,6 +893,7 @@ export class Annotator {
         clientId: session.clientId,
         screenshotDataUrl: capture?.dataUrl ?? null,
         screenshotRegion: capture?.region ?? null,
+        screenshotEngine: capture?.engine ?? null,
       });
     });
   }

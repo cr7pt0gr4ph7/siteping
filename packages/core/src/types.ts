@@ -230,6 +230,12 @@ export interface ScreenshotResult {
   dataUrl: string;
   /** Where the annotated area sits in the image. Leave it out when unknown. */
   region?: ScreenshotRegion | null | undefined;
+  /**
+   * The engine that took the image, 1 to 100 characters: `"html2canvas"`,
+   * `"tabcapture"`, or a name you choose for your own. Sent with the feedback
+   * as `screenshotEngine`.
+   */
+  engine: string;
 }
 
 /** A screenshot engine of your own, for `screenshotEngine`. */
@@ -1342,6 +1348,12 @@ export interface FeedbackPayload {
    * capture predates contextual framing.
    */
   screenshotRegion?: ScreenshotRegion | null | undefined;
+  /**
+   * The engine that took the screenshot: `"html2canvas"`, `"tabcapture"`, or
+   * the name a custom engine gave. Null/absent without a screenshot. The
+   * server checks it but doesn't store it.
+   */
+  screenshotEngine?: string | null | undefined;
   /**
    * Snapshot of the last few console messages and failed network requests
    * captured at submit time when `captureDiagnostics` is enabled.

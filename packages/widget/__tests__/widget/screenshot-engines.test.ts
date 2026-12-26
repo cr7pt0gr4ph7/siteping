@@ -19,8 +19,12 @@ const { preloadScreenshotEngines, resolveScreenshotEngines, takeScreenshot } = a
 
 const TABCAPTURE = { engine: "tabcapture" } as const;
 const HTML2CANVAS = { engine: "html2canvas" } as const;
-const TAB = { dataUrl: "data:image/jpeg;base64,TAB", region: null };
-const RENDERED = { dataUrl: "data:image/jpeg;base64,DOM", region: { xPct: 0, yPct: 0, wPct: 1, hPct: 1 } };
+const TAB = { dataUrl: "data:image/jpeg;base64,TAB", region: null, engine: "tabcapture" };
+const RENDERED = {
+  dataUrl: "data:image/jpeg;base64,DOM",
+  region: { xPct: 0, yPct: 0, wPct: 1, hPct: 1 },
+  engine: "html2canvas",
+};
 const rect = new DOMRect(10, 20, 30, 40);
 const context = { rect, ignoreElement: expect.any(Function), isWidgetElement: expect.any(Function) };
 
@@ -142,16 +146,22 @@ describe("a custom engine", () => {
     takeScreenshot(rect, [{ onScreenshot }, HTML2CANVAS]);
 
   it("is called within the click, as a method, with the annotated rect", async () => {
-    const engine = { onScreenshot: vi.fn().mockResolvedValue({ dataUrl: DATA_URL, region: RENDERED.region }) };
+    const engine = {
+      onScreenshot: vi.fn().mockResolvedValue({ dataUrl: DATA_URL, region: RENDERED.region, engine: "mine" }),
+    };
     const taken = takeScreenshot(rect, [engine, HTML2CANVAS]);
     expect(engine.onScreenshot).toHaveBeenCalledExactlyOnceWith(context);
     expect(engine.onScreenshot.mock.contexts[0]).toBe(engine);
-    expect(await taken).toEqual({ dataUrl: DATA_URL, region: RENDERED.region });
+    expect(await taken).toEqual({ dataUrl: DATA_URL, region: RENDERED.region, engine: "mine" });
     expect(mocks.render).not.toHaveBeenCalled();
   });
 
   it("may answer synchronously and without a region", async () => {
-    expect(await run(() => ({ dataUrl: DATA_URL }))).toEqual({ dataUrl: DATA_URL, region: null });
+    expect(await run(() => ({ dataUrl: DATA_URL, engine: "mine" }))).toEqual({
+      dataUrl: DATA_URL,
+      region: null,
+      engine: "mine",
+    });
   });
 
   it("is told what to leave out", async () => {
@@ -211,12 +221,25 @@ describe("a custom engine", () => {
 
   it("keeps the image but not an invalid region", async () => {
     for (const region of [{ xPct: 0, yPct: 0, wPct: 1.2, hPct: 1 }, { xPct: Number.NaN }]) {
-      expect(await run(() => ({ dataUrl: DATA_URL, region: region as never }))).toEqual({
+      expect(await run(() => ({ dataUrl: DATA_URL, region: region as never, engine: "mine" }))).toEqual({
         dataUrl: DATA_URL,
         region: null,
+        engine: "mine",
       });
     }
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('is called "custom" when it gives no name the server would take', async () => {
+    for (const engine of [undefined, "", 1, "x".repeat(101)]) {
+      const { region } = RENDERED;
+      expect(await run(() => ({ dataUrl: DATA_URL, region, engine: engine as never }))).toEqual({
+        dataUrl: DATA_URL,
+        region,
+        engine: "custom",
+      });
+    }
+    expect(warn).toHaveBeenCalledTimes(4);
   });
 });
 

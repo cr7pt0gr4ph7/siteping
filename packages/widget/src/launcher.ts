@@ -603,7 +603,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
     }
     submitting = true;
     try {
-      const { annotation, type, message, clientId, screenshotDataUrl, screenshotRegion } = data;
+      const { annotation, type, message, clientId, screenshotDataUrl, screenshotRegion, screenshotEngine } = data;
 
       const identity = await resolveIdentity(true);
       if (!identity) {
@@ -648,6 +648,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
         clientId,
         screenshotDataUrl: screenshotDataUrl ?? null,
         screenshotRegion: screenshotRegion ?? null,
+        screenshotEngine: screenshotEngine ?? null,
         diagnostics,
       };
 

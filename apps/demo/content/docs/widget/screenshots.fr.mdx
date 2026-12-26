@@ -63,6 +63,7 @@ initSiteping({
     {
       onScreenshot: async ({ ignoreElement }) => ({
         dataUrl: await toJpeg(document.body, { quality: 0.8, filter: (node) => !ignoreElement(node) }),
+        engine: "html-to-image",
       }),
     },
     { engine: "html2canvas" },
@@ -80,6 +81,7 @@ Elle renvoie, directement ou par une promesse :
 
 - `dataUrl` : une URL `data:` en base64 d'une image JPEG, PNG ou WebP, de 1 500 000 caractères au plus. Pour toute autre valeur, le moteur suivant est essayé, avec un avertissement dans la console.
 - `region`, facultatif : la place de la zone annotée dans l'image, en fractions `xPct`, `yPct`, `wPct` et `hPct` de 0 à 1. Sans elle, les dashboards affichent l'image sans rectangle.
+- `engine` : un nom pour votre moteur, de 1 à 100 caractères, par exemple `"html-to-image"`.
 
 Renvoyez `null` pour passer au moteur suivant ; une erreur a le même effet. Le feedback attend votre fonction, sans limite de temps : assurez-vous qu'elle se termine toujours. En première position, elle s'exécute dans le clic sur Envoyer, et peut donc ouvrir une demande du navigateur qui en exige un.
 
@@ -101,6 +103,7 @@ Avec `tabcapture` :
 Avec les deux :
 
 - Une `screenshotRegion` — la position de l'annotation dans l'image, exprimée en fractions — voyage avec elle, pour que les dashboards puissent redessiner le rectangle par-dessus la capture.
+- Un `screenshotEngine` voyage aussi avec elle : le moteur qui a pris l'image, `"html2canvas"`, `"tabcapture"` ou le nom que donne votre propre moteur. Il est dans la requête que le widget envoie ; le serveur ne l'enregistre pas.
 - Capturée **une seule fois** par envoi, et réutilisée à chaque réessai.
 
 ## Masquer les données sensibles

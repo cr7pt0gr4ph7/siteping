@@ -370,7 +370,7 @@ describe("useSiteping", () => {
       screenshotEngine,
     });
     const first = vi.fn().mockResolvedValue(null);
-    const second = vi.fn().mockResolvedValue({ dataUrl: "data:image/png;base64,AA" });
+    const second = vi.fn().mockResolvedValue({ dataUrl: "data:image/png;base64,AA", engine: "mine" });
     const { rerender } = render(
       <Probe config={config([{ engine: "tabcapture" }, { onScreenshot: first }, null as never])} />,
     );
@@ -380,7 +380,7 @@ describe("useSiteping", () => {
 
     const context = { rect: new DOMRect(1, 2, 3, 4), ignoreElement: () => false, isWidgetElement: () => false };
     rerender(<Probe config={config([{ engine: "tabcapture" }, { onScreenshot: second }])} />);
-    expect(await custom.onScreenshot(context)).toEqual({ dataUrl: "data:image/png;base64,AA" });
+    expect(await custom.onScreenshot(context)).toEqual({ dataUrl: "data:image/png;base64,AA", engine: "mine" });
     expect(second).toHaveBeenCalledExactlyOnceWith(context);
     expect(first).not.toHaveBeenCalled();
 

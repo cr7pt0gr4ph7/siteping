@@ -184,7 +184,7 @@ export async function captureAnnotatedScreenshot(
     });
 
     if (canvas.width <= maxWidth) {
-      return { dataUrl: canvas.toDataURL("image/jpeg", quality), region };
+      return { dataUrl: canvas.toDataURL("image/jpeg", quality), region, engine: "html2canvas" };
     }
 
     // Downscale via an off-DOM canvas — keeps payload reasonable on
@@ -199,7 +199,7 @@ export async function captureAnnotatedScreenshot(
     const ctx = scaled.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(canvas, 0, 0, targetW, targetH);
-    return { dataUrl: scaled.toDataURL("image/jpeg", quality), region };
+    return { dataUrl: scaled.toDataURL("image/jpeg", quality), region, engine: "html2canvas" };
   } catch (err) {
     console.warn("[siteping] Screenshot capture failed:", err);
     return null;

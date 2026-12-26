@@ -418,7 +418,7 @@ export async function captureTab({ rect, isWidgetElement }: CaptureContext): Pro
         // Moved in between: the frame may show another state than the one measured.
         if (JSON.stringify(measure()) === JSON.stringify(place)) {
           restore();
-          return { dataUrl: encodeArea(frame, visible, crop), region };
+          return { dataUrl: encodeArea(frame, visible, crop), region, engine: "tabcapture" };
         }
       } finally {
         frame.release();

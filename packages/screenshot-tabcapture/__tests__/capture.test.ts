@@ -105,6 +105,7 @@ describe("captureTab", () => {
     expect(await shot).toEqual({
       dataUrl,
       region: { xPct: 0.2727, yPct: 0.2727, wPct: 0.4545, hPct: 0.4545 },
+      engine: "tabcapture",
     });
     expect(crop()).toEqual([180, 140, 440, 220]);
     expect(setFocusBehavior).toHaveBeenCalledWith("no-focus-change");

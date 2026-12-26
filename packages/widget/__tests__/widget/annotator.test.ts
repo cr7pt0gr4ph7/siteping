@@ -1599,6 +1599,7 @@ describe("Annotator", () => {
     const capture = {
       dataUrl: "data:image/jpeg;base64,CAP",
       region: { xPct: 0.25, yPct: 0.25, wPct: 0.5, hPct: 0.5 },
+      engine: "html2canvas",
     };
 
     /** Annotator with screenshots ON — the shared beforeEach one has them off. */
@@ -1613,7 +1614,7 @@ describe("Annotator", () => {
       overlay.dispatchEvent(new MouseEvent("mouseup", { clientX: 200, clientY: 150, bubbles: true }));
     }
 
-    it("emits annotation:complete with the captured dataUrl and region", async () => {
+    it("emits annotation:complete with the captured dataUrl, region and engine", async () => {
       screenshotMocks.captureAnnotatedScreenshot.mockResolvedValue(capture);
       const { capturing, capturingBus } = createCapturingAnnotator();
 
@@ -1631,6 +1632,7 @@ describe("Annotator", () => {
         const data = completeListener.mock.calls[0]![0];
         expect(data.screenshotDataUrl).toBe("data:image/jpeg;base64,CAP");
         expect(data.screenshotRegion).toEqual(capture.region);
+        expect(data.screenshotEngine).toBe("html2canvas");
         // Captured with the drawn rect's viewport geometry.
         const rect = screenshotMocks.captureAnnotatedScreenshot.mock.calls[0]![0] as DOMRect;
         expect({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }).toEqual({
@@ -1644,7 +1646,7 @@ describe("Annotator", () => {
       }
     });
 
-    it("emits null dataUrl AND null region when the capture fails", async () => {
+    it("emits null dataUrl, region and engine when the capture fails", async () => {
       screenshotMocks.captureAnnotatedScreenshot.mockResolvedValue(null);
       const { capturing, capturingBus } = createCapturingAnnotator();
 
@@ -1662,6 +1664,7 @@ describe("Annotator", () => {
         const data = completeListener.mock.calls[0]![0];
         expect(data.screenshotDataUrl).toBeNull();
         expect(data.screenshotRegion).toBeNull();
+        expect(data.screenshotEngine).toBeNull();
       } finally {
         capturing.destroy();
       }
@@ -1720,6 +1723,7 @@ describe("Annotator", () => {
         const second = completeListener.mock.calls[1]![0];
         expect(second.screenshotDataUrl).toBe("data:image/jpeg;base64,CAP");
         expect(second.screenshotRegion).toEqual(capture.region);
+        expect(second.screenshotEngine).toBe("html2canvas");
       } finally {
         capturing.destroy();
       }

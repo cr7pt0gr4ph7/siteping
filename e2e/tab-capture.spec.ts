@@ -152,8 +152,9 @@ const COLORS = {
   ...Object.fromEntries(Object.keys(GREEN).map((name) => [name, "green"])),
 };
 
-/** The image is the annotated area with the page around it, and the region says where the area is. */
-async function expectTargetInContext(page: Page, feedback: Record<string, any>): Promise<void> {
+/** The image is the annotated area with the page around it, the region says where the area is, and `engine` took it. */
+async function expectTargetInContext(page: Page, feedback: Record<string, any>, engine = "tabcapture"): Promise<void> {
+  expect(feedback.screenshotEngine).toBe(engine);
   const { size, colors } = await readImage(page, feedback.screenshotDataUrl, { ...BLUE, ...GREEN });
   expect(size).toEqual(PICTURE);
   expect(colors).toEqual(COLORS);
@@ -193,7 +194,7 @@ test("falls back to the next engine when the visitor refuses", async ({ page }) 
   await open(page, project, "/?script=1&screenshot=tabcapture,html2canvas");
   await paintPage(page);
   // The same area, whichever engine takes it.
-  await expectTargetInContext(page, await annotate(page, project));
+  await expectTargetInContext(page, await annotate(page, project), "html2canvas");
 });
 
 test("sends the feedback without an image when the only engine is refused", async ({ page }) => {
@@ -226,7 +227,11 @@ test("sends the image of a custom engine", async ({ page }) => {
           const canvas = document.createElement("canvas");
           canvas.width = rect.width;
           canvas.height = rect.height;
-          return { dataUrl: canvas.toDataURL("image/png"), region: { xPct: 0, yPct: 0, wPct: 1, hPct: 1 } };
+          return {
+            dataUrl: canvas.toDataURL("image/png"),
+            region: { xPct: 0, yPct: 0, wPct: 1, hPct: 1 },
+            engine: "mine",
+          };
         };
         const engines = { enableScreenshot: true, screenshotEngine: [{ onScreenshot }] };
         api = { ...loaded, initSiteping: (config) => loaded.initSiteping({ ...config, ...engines }) };
@@ -234,9 +239,10 @@ test("sends the image of a custom engine", async ({ page }) => {
     });
   });
   await open(page, project, "/?script=1");
-  const { screenshotDataUrl, screenshotRegion } = await annotate(page, project);
+  const { screenshotDataUrl, screenshotRegion, screenshotEngine } = await annotate(page, project);
   expect(screenshotDataUrl).toMatch(/^data:image\/png;base64,/);
   const { size } = await readImage(page, screenshotDataUrl, {});
   expect(size).toEqual({ width: TARGET.width, height: TARGET.height });
   expect(screenshotRegion).toEqual({ xPct: 0, yPct: 0, wPct: 1, hPct: 1 });
+  expect(screenshotEngine).toBe("mine");
 });
