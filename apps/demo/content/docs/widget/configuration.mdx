@@ -77,8 +77,8 @@ For a client who reviews while your team triages. On top of it, the widget hides
 | `scopeAnnotationsByUrl` | `boolean` | `true` | Only show markers created on the current page. Filtered both server-side and client-side, so annotations can't leak across pages. `false` gives project-wide markers: a marker shows wherever its anchor resolves, for feedback on what every page shares, such as a header. The panel's list has its own scope, set by `defaultPanelScope` |
 | `defaultPanelScope` | `"page"` \| `"all"` | `"page"` | The scope the panel's list opens on: *This page*, or *All pages* for reviewers who triage across the whole site. They can still switch, and their choice holds until the widget is destroyed. The markers follow `scopeAnnotationsByUrl` either way |
 | `showClosedMarkers` | `boolean` | `true` | Show a marker for closed feedback too: a check for *resolved*, a slash for *won't fix*. `false` keeps only open and in-progress feedback on the page: the markers ask the server for those statuses alone, a closed marker never stacks with an open one, and a feedback resolved from the panel leaves the page as the list reloads. The panel's *All* and *Closed* tabs still list closed feedback; a closed feedback then has no marker for `focusFeedback()` to focus, and a `deepLink` to it opens its detail view alone, when the panel's list holds it |
-| `canNavigateToPage` | `boolean` or `({ url }) => boolean` | `false` | Whether *Go to annotation* can take the reviewer to an annotation on another page. `true` allows every annotation with a non-empty URL; a function decides from the annotation's page URL. See [Navigating between pages](#navigating-between-pages) |
-| `navigateToPage` | `({ url }) => void` | full page load | How *Go to annotation* navigates to another page that `canNavigateToPage` allows, e.g. through your client-side router |
+| `canNavigateToPage` | `boolean` or `({ url, feedbackId }) => boolean` | `false` | Whether *Go to annotation* can take the reviewer to an annotation on another page. `true` allows every annotation with a non-empty URL; a function decides from the annotation's page URL and feedback ID. See [Navigating between pages](#navigating-between-pages) |
+| `navigateToPage` | `({ url, feedbackId }) => void` | full page load | How *Go to annotation* navigates to another page that `canNavigateToPage` allows, e.g. through your client-side router. The default also opens the feedback there if `fragmentLink` or `deepLink` is enabled |
 | `getPageScope` | `() => { url, urlPattern }` | pathname | Customize what "the current page" means — return a stable `url` (and optionally a template like `/products/:id` as `urlPattern`) so dynamic routes share their feedback |
 | `watchNavigation` | `boolean` | `true` | Re-fetch feedbacks on SPA navigation (History API patch + `popstate`/`hashchange`). Data only — it never scrolls or refocuses, except to a feedback the new URL names under `fragmentLink`. Set `false` and call `refresh()` yourself to opt out |
 
@@ -94,11 +94,19 @@ initSiteping({
   projectName: "my-project",
   defaultPanelScope: "all",
   canNavigateToPage: ({ url }) => url.startsWith("/docs/"),
-  navigateToPage: ({ url }) => router.push(url),
+  fragmentLink: true,
+  navigateToPage: ({ url, feedbackId }) => router.push(`${url}#siteping=${feedbackId},navigate=1`),
 });
 ```
 
-`url` is the `url` of the page scope the feedback was left under: the pathname, or what your `getPageScope` returned. If that isn't an address of your site, map it to one in `navigateToPage`. The button opens the page; it doesn't scroll to the annotation there.
+`url` is the `url` of the page scope the feedback was left under: the pathname, or what your `getPageScope` returned. If that isn't an address of your site, map it to one in `navigateToPage`.
+
+Without `navigateToPage`, the button does a full page load. To also open the feedback on arrival, enable one of the link options on both pages:
+
+- `fragmentLink` loads `<url>#siteping=<id>,navigate=1`. It is used when both are enabled.
+- `deepLink` loads `<url>?siteping=<id>,navigate=1`. If your `getPageScope` includes the query string, leave this parameter out of it, or use `fragmentLink`.
+
+With neither, the button only opens the page. Your own `navigateToPage` decides for itself: add the link to the URL, as above.
 
 > Feedback URLs come from whoever sent the feedback. The widget never navigates to one that isn't http(s) once resolved against the page, nor passes it to your functions, but an absolute URL can still lead to another site. If anyone can send feedback, prefer a function that checks the target over `true`.
 

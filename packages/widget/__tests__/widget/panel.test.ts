@@ -1945,14 +1945,14 @@ describe("Panel", () => {
         const button = await openDetail("/pricing", { canNavigateToPage: true, navigateToPage }, scoped);
         button!.click();
 
-        expect(navigateToPage).toHaveBeenCalledExactlyOnceWith({ url: "/pricing" });
+        expect(navigateToPage).toHaveBeenCalledExactlyOnceWith({ url: "/pricing", feedbackId: "fb-nav" });
         expect(markers.revealPin).not.toHaveBeenCalled();
       });
 
       it("asks a canNavigateToPage function about the target URL", async () => {
         const canNavigateToPage = vi.fn(({ url }: { url: string }) => url === "/pricing");
         expect(await openDetail("/pricing", { canNavigateToPage })).not.toBeNull();
-        expect(canNavigateToPage).toHaveBeenCalledWith({ url: "/pricing" });
+        expect(canNavigateToPage).toHaveBeenCalledWith({ url: "/pricing", feedbackId: "fb-nav" });
         expect(await openDetail("/admin", { canNavigateToPage })).toBeNull();
       });
 

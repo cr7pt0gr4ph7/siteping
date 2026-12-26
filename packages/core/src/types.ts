@@ -258,8 +258,8 @@ export interface SitepingBaseConfig {
   /**
    * Whether "Go to annotation" can take the reviewer to an annotation on
    * another page. A function receives the annotation's page `url`, as
-   * `getPageScope()` recorded it (the pathname by default), and returns
-   * whether to show the button for it.
+   * `getPageScope()` recorded it (the pathname by default), and its
+   * `feedbackId`, and returns whether to show the button for it.
    *
    * - `false` (default): no navigation. The button only shows for the current
    *   page's feedback, or, under `scopeAnnotationsByUrl: false`, for every
@@ -271,14 +271,19 @@ export interface SitepingBaseConfig {
    * the function. An absolute URL may still point to another site: use a
    * function to restrict the targets.
    */
-  canNavigateToPage?: boolean | ((options: { url: string }) => boolean) | undefined;
+  canNavigateToPage?: boolean | ((options: { url: string; feedbackId: string }) => boolean) | undefined;
   /**
    * Performs the navigation when "Go to annotation" is used on an annotation
    * of another page that `canNavigateToPage` allows, e.g. through a
-   * client-side router. Receives the same `url` as `canNavigateToPage`.
-   * Defaults to `window.location.assign(url)`, a full page load.
+   * client-side router. Receives the same `url` and `feedbackId` as
+   * `canNavigateToPage`.
+   *
+   * Defaults to a full page load of `url`. With `fragmentLink` or `deepLink`
+   * enabled, it loads a link to the feedback, which opens there:
+   * `<url>#siteping=<id>,navigate=1`, or `<url>?siteping=<id>,navigate=1`
+   * under `deepLink` alone.
    */
-  navigateToPage?: ((options: { url: string }) => void) | undefined;
+  navigateToPage?: ((options: { url: string; feedbackId: string }) => void) | undefined;
   /**
    * When true (default), the page shows a marker for closed feedback too:
    * a check for `resolved`, a slash for `wont_fix`. Set to `false` to keep

@@ -156,6 +156,13 @@ function readLink(params: string, { enabled, param }: NormalisedDeepLink): strin
   return (enabled && new URLSearchParams(params).get(param)) || "";
 }
 
+/** The query string or fragment `params` with `param` set to `value`, or removed. Leaves the others as written. */
+function withLink(params: string, param: string, value?: string): string {
+  const kept = params.split("&").filter((part) => part && !new URLSearchParams(part).has(param));
+  if (value !== undefined) kept.push(`${encodeURIComponent(param)}=${value}`);
+  return kept.join("&");
+}
+
 /**
  * Main widget launcher — orchestrates all UI components.
  *
@@ -484,6 +491,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
           showClosedMarkers,
           defaultPanelScope: config.defaultPanelScope,
           pageNavigation: config,
+          linkTo,
           panelActions: config.panelActions,
           ownFeedback: own,
           resolveIdentity,
@@ -690,6 +698,15 @@ export function launch(config: SitepingConfig): SitepingInstance {
   const initialOptions = markerQuery(initialScope, markerFilter);
   const deepLinkOpts = normaliseDeepLinkOptions(config.deepLink);
   const fragmentLinkOpts = normaliseDeepLinkOptions(config.fragmentLink);
+  /** `url` with a link to the feedback, when the options have the page there follow one. The fragment's comes first. */
+  const linkTo = (url: string, feedbackId: string): string => {
+    if (!fragmentLinkOpts.enabled && !deepLinkOpts.enabled) return url;
+    const target = new URL(url, document.baseURI);
+    const link = `${encodeURIComponent(feedbackId)},navigate=1`;
+    if (fragmentLinkOpts.enabled) target.hash = withLink(target.hash.slice(1), fragmentLinkOpts.param, link);
+    else target.search = withLink(target.search.slice(1), deepLinkOpts.param, link);
+    return target.href;
+  };
   const readFragmentLink = (): string => readLink(window.location.hash.slice(1), fragmentLinkOpts);
 
   /**
