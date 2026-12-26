@@ -783,6 +783,11 @@ export interface FeedbackCreateInput {
    */
   screenshotRegion?: ScreenshotRegion | null | undefined;
   /**
+   * The engine that took the screenshot — see
+   * `FeedbackPayload.screenshotEngine`. Null/absent without a screenshot.
+   */
+  screenshotEngine?: string | null | undefined;
+  /**
    * Optional console + failed-network snapshot captured by the widget when
    * `SitepingConfig.captureDiagnostics` is enabled. Stored as JSON on
    * `FeedbackRecord.diagnostics` so reviewers can replay the context.
@@ -917,6 +922,13 @@ export interface FeedbackRecord {
    * its dimensions. Null for legacy captures cropped exactly to the rect.
    */
   screenshotRegion: ScreenshotRegion | null;
+  /**
+   * The engine that took the screenshot: `"html2canvas"`, `"tabcapture"`, or
+   * the name a custom engine gave. Null without a screenshot, and for records
+   * written before this field. Absent from a store that doesn't keep it, such
+   * as `PrismaStore` on a schema without the column.
+   */
+  screenshotEngine?: string | null | undefined;
   /**
    * Console + failed-network snapshot captured at submit time. Null when
    * diagnostics weren't enabled on the widget side.
@@ -1351,8 +1363,7 @@ export interface FeedbackPayload {
   screenshotRegion?: ScreenshotRegion | null | undefined;
   /**
    * The engine that took the screenshot: `"html2canvas"`, `"tabcapture"`, or
-   * the name a custom engine gave. Null/absent without a screenshot. The
-   * server checks it but doesn't store it.
+   * the name a custom engine gave. Null/absent without a screenshot.
    */
   screenshotEngine?: string | null | undefined;
   /**

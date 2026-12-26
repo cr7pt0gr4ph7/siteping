@@ -127,6 +127,7 @@ const feedbackResponse = z.object({
   comments: z.array(commentResponse),
   screenshotUrl: z.string().nullable(),
   screenshotRegion: screenshotRegionSchema.nullable(),
+  screenshotEngine: z.string().nullable().optional(),
   diagnostics: diagnosticsResponse.nullable(),
   permissions: feedbackPermissions,
 });

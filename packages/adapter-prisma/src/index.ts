@@ -124,6 +124,12 @@ export interface PrismaModelDelegate {
   delete(args: unknown): Promise<unknown>;
   deleteMany(args: unknown): Promise<unknown>;
   count(args: unknown): Promise<number>;
+  /**
+   * The model's field references, one per column, which Prisma 5 and later put
+   * on every generated delegate. `PrismaStore` reads them to leave out a
+   * column that the client's schema doesn't have yet.
+   */
+  readonly fields?: object | undefined;
 }
 
 /**
@@ -230,6 +236,16 @@ function detectActiveProvider(prisma: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether the client was generated from a schema whose model has `column`.
+ * False when the delegate exposes no `fields`, as writing a column the client
+ * doesn't know is a validation error that loses the feedback.
+ */
+function hasColumn(model: PrismaModelDelegate, column: string): boolean {
+  const fields = model.fields as Partial<Record<string, unknown>> | undefined;
+  return typeof fields === "object" && fields !== null && fields[column] !== undefined;
 }
 
 /**
@@ -362,6 +378,7 @@ export class PrismaStore implements SitepingStore {
   /** @internal */
   private caseInsensitiveSearch: boolean;
   /** Read shape of every feedback query — with the thread once the client has the comment model. */
+  private readonly hasScreenshotEngine: boolean;
   private readonly include: typeof INCLUDE_ANNOTATIONS | typeof INCLUDE_ANNOTATIONS_AND_COMMENTS;
 
   /**
@@ -387,6 +404,7 @@ export class PrismaStore implements SitepingStore {
     this.screenshotStorage = options.screenshotStorage;
     this.logger = options.logger ?? console;
     const comments = prisma.sitepingComment;
+    this.hasScreenshotEngine = hasColumn(prisma.sitepingFeedback, "screenshotEngine");
     this.include = comments ? INCLUDE_ANNOTATIONS_AND_COMMENTS : INCLUDE_ANNOTATIONS;
     if (comments) {
       // A subclass that overrides `addComment` alone keeps it as the write
@@ -469,6 +487,9 @@ export class PrismaStore implements SitepingStore {
         // column — same omit-when-null contract as `diagnostics` below, so
         // hosts that haven't run `npx siteping sync` keep working.
         ...(data.screenshotRegion ? { screenshotRegion: data.screenshotRegion } : {}),
+        // Every screenshot has an engine name, so omit-when-null would not
+        // spare an unsynced schema: ask the client whether it has the column.
+        ...(this.hasScreenshotEngine ? { screenshotEngine: data.screenshotEngine ?? null } : {}),
         // Persisted as JSON when the model has a `diagnostics Json?` column.
         // Hosts that haven't run `npx siteping sync` keep their schema as-is
         // and Prisma will throw if we pass an unknown column, so omit the

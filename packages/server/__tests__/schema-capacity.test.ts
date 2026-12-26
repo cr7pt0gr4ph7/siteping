@@ -68,11 +68,9 @@ const SOURCE_FIELD: Partial<Record<string, string>> = { screenshotUrl: "screensh
 /**
  * Request fields not stored as sent: a comment's `projectName` only scopes
  * the request, and its `feedbackId` is resolved against a stored feedback,
- * whose generated id is what the row keeps. A feedback's `screenshotEngine`
- * is accepted but has no column.
+ * whose generated id is what the row keeps.
  */
 const NOT_STORED_AS_SENT: Partial<Record<SitepingModelName, readonly string[]>> = {
-  SitepingFeedback: ["screenshotEngine"],
   SitepingComment: ["projectName", "feedbackId"],
 };
 

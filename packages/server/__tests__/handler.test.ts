@@ -58,6 +58,7 @@ describe("createSitepingHandler — any store", () => {
     const extras = {
       screenshotDataUrl: "data:image/jpeg;base64,/9j/4AAQ",
       screenshotRegion: { xPct: 0.1, yPct: 0.2, wPct: 0.3, hPct: 0.4 },
+      screenshotEngine: "tabcapture",
       diagnostics: {
         console: [{ level: "error", timestamp: now, message: "boom" }],
         network: [{ url: "https://api.example.com/cart", method: "GET", status: 500, durationMs: 12, timestamp: now }],
@@ -83,6 +84,8 @@ describe("createSitepingHandler — any store", () => {
       screenshotUrl: screenshotDataUrl,
     });
     expect((await page("url=/orders/42")).feedbacks.map((f) => f.url)).toEqual(["/orders/42"]);
+    expect((await page("url=/orders/42")).feedbacks[0]?.screenshotEngine).toBe("tabcapture");
+    expect((await page("url=/home")).feedbacks[0]?.screenshotEngine).toBeNull();
     expect((await page("urlPattern=/orders/:id")).total).toBe(2);
     const [first, second] = [await page("page=1&limit=1"), await page("page=2&limit=1")];
     expect([first.total, first.feedbacks.length, second.feedbacks.length]).toEqual([3, 1, 1]);

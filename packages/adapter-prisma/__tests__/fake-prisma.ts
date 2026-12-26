@@ -1,4 +1,4 @@
-import { type CommentRecord, type FeedbackRecord, UNSTORABLE_CODE_UNITS } from "@siteping/core";
+import { type CommentRecord, type FeedbackRecord, SITEPING_MODELS, UNSTORABLE_CODE_UNITS } from "@siteping/core";
 import type { SitepingPrismaClient } from "../src/index.js";
 
 /**
@@ -202,6 +202,8 @@ export class FakeFeedbackDelegate {
   comments: FakeCommentDelegate | undefined;
   /** Set by {@link fakePrisma} to compare `projectName` like a collation (MySQL's). */
   foldProjectName: ((name: string) => string) | undefined;
+  /** The model's field references, as on a client whose schema has every column. */
+  readonly fields = SITEPING_MODELS.SitepingFeedback.fields;
 
   /** The row as Prisma returns it: the thread only when `include`d, like any relation. */
   private async read(row: FeedbackRecord, include: Include | undefined): Promise<FeedbackRecord> {

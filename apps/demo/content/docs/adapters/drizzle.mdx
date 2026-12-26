@@ -43,6 +43,8 @@ npx drizzle-kit generate   # writes the SQL migration
 npx drizzle-kit migrate    # applies it — or `npx drizzle-kit push` while prototyping
 ```
 
+An upgrade that adds a column needs the same two commands before you deploy it: the store names every column in its queries, so it fails on tables without the new one. The latest is `screenshot_engine` on the feedbacks table.
+
 ### What gets created
 
 Three tables, `siteping_feedbacks`, `siteping_annotations` and `siteping_comments` by default — export and migrate all three: the store reads every feedback's thread, so the comments table is required even if nobody ever comments. Annotations and [comments](/docs/comments) reference their feedback with `ON DELETE CASCADE` (on PostgreSQL, through the foreign keys `<annotations>_feedback_id_fk` and `<comments>_feedback_id_fk`).

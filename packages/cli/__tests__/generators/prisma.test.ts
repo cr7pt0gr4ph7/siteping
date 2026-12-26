@@ -380,6 +380,7 @@ describe("syncPrismaModels", () => {
     expect(addedFieldNames).toContain("authorEmail");
     expect(addedFieldNames).toContain("clientId");
     expect(addedFieldNames).toContain("screenshotRegion");
+    expect(addedFieldNames).toContain("screenshotEngine");
     expect(addedFieldNames).toContain("annotations");
 
     // Verify the output contains the new fields
@@ -676,6 +677,7 @@ describe("syncPrismaModels", () => {
         widened("SitepingFeedback", "url"),
         widened("SitepingFeedback", "urlPattern"),
         widened("SitepingFeedback", "screenshotUrl", "@db.Text → @db.MediumText"),
+        { model: "SitepingFeedback", field: "screenshotEngine", action: "added", detail: "String?" },
         widened("SitepingFeedback", "userAgent"),
         widened("SitepingFeedback", "authorName"),
         widened("SitepingFeedback", "authorEmail"),
@@ -685,12 +687,14 @@ describe("syncPrismaModels", () => {
         widened("SitepingComment", "authorName"),
         widened("SitepingComment", "authorEmail"),
       ]);
-      // The same schema a fresh sync writes, with nothing left to change.
+      // The same schema a fresh sync writes, with nothing left to change. A
+      // column added to a model goes after its other scalars, so not in order.
+      const lines = (schema: string) => schema.split("\n").sort();
       const upgraded = readFileSync(schemaPath, "utf-8");
       expect(syncPrismaModels(schemaPath).changes).toEqual([]);
       writeFileSync(schemaPath, MYSQL_SCHEMA);
       syncPrismaModels(schemaPath);
-      expect(upgraded).toBe(readFileSync(schemaPath, "utf-8"));
+      expect(lines(upgraded)).toEqual(lines(readFileSync(schemaPath, "utf-8")));
     });
 
     it("keeps a prefix length already set, and the column's other options", () => {

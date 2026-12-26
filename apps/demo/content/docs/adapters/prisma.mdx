@@ -74,6 +74,7 @@ model SitepingFeedback {
   urlPattern       String?
   screenshotUrl    String?              @db.Text
   screenshotRegion Json?
+  screenshotEngine String?
   diagnostics      Json?
   viewport         String
   userAgent        String
@@ -147,6 +148,8 @@ model SitepingComment {
 > **Upgrading on MySQL.** A schema synced by an earlier `@siteping/cli` keeps `VARCHAR(191)` columns. A value that does not fit — the user agent of Instagram's or Facebook's in-app browser, a full page URL from `getPageScope` — makes the `POST` answer `422`, which the widget does not retry, and the handler logs `[siteping] A value is too long for the store`. `npx @siteping/cli status` lists those columns; run `npx @siteping/cli sync`, then `npx prisma migrate dev` (or `db push`). The migration widens the columns and rebuilds the URL index; existing rows keep their values.
 
 > On SQLite, use Prisma 6.2 or later: earlier versions have no `Json` column there, which `screenshotRegion` and `diagnostics` use, and `prisma db push` rejects the schema. CI runs the store's conformance suite on Prisma 5 and 6 against PostgreSQL 17, on Prisma 6 against MySQL 8.4, and on Prisma 6 and 7 against SQLite.
+
+> **Upgrading a schema without `screenshotEngine`.** The store notices that the generated client lacks the column and saves feedback without the engine name. To store it, run `npx @siteping/cli sync`, then `npx prisma migrate dev` (or `db push`) and `npx prisma generate`. Earlier feedback has `null`.
 
 ## Discussion threads
 

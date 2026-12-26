@@ -9,7 +9,10 @@ import type { PgSitepingStoreOptions, SitepingPgTables } from "../src/pg/index.j
 // (tie-break of "newest first" — SQLite uses its implicit `rowid`), `position`
 // on annotations (submission order) and comments (posting order), and
 // `messageSearch` on feedbacks (Unicode-lowercased message searched).
-type FeedbackRow = Omit<FeedbackRecord, "annotations" | "comments">;
+// `screenshotEngine`, optional on the record, is always there on a row.
+interface FeedbackRow extends Omit<FeedbackRecord, "annotations" | "comments" | "screenshotEngine"> {
+  screenshotEngine: string | null;
+}
 
 test("PostgreSQL tables match the core records", () => {
   type FeedbackSelect = SitepingPgTables["sitepingFeedbacks"]["$inferSelect"];

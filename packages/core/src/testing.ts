@@ -560,6 +560,22 @@ export function testSitepingStore(
         }
       });
 
+      it("screenshotEngine survives a re-read, and is null when omitted (when kept)", async () => {
+        const created = await store.createFeedback(
+          createInput({ clientId: "with-engine", screenshotEngine: "html2canvas" }),
+        );
+        // Optional on the record: a store may leave it out.
+        if (created.screenshotEngine === undefined) return;
+        const without = await store.createFeedback(createInput({ clientId: "without-engine" }));
+
+        for (const record of [created, ...(await reread("with-engine"))]) {
+          expect(record?.screenshotEngine).toBe("html2canvas");
+        }
+        for (const record of [without, ...(await reread("without-engine"))]) {
+          expect(record?.screenshotEngine).toBeNull();
+        }
+      });
+
       it("an update's status and resolvedAt are visible on re-read", async () => {
         const created = await store.createFeedback(createInput({ clientId: "update-me" }));
         const resolvedAt = new Date("2026-01-15T10:00:00.000Z");

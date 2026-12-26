@@ -47,6 +47,7 @@ const FEEDBACK_FIELDS = {
   updatedAt: true,
   screenshotUrl: true,
   screenshotRegion: true,
+  screenshotEngine: true,
   diagnostics: true,
 } as const satisfies FieldList<FeedbackOwnFields>;
 

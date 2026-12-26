@@ -71,6 +71,7 @@ export class StoreClient implements WidgetClient {
         annotations: payload.annotations.map(flattenAnnotation),
         screenshotDataUrl: payload.screenshotDataUrl ?? null,
         screenshotRegion: payload.screenshotRegion ?? null,
+        screenshotEngine: payload.screenshotEngine ?? null,
         diagnostics: payload.diagnostics ?? null,
       });
     } catch (error) {
@@ -156,6 +157,7 @@ function toResponse(record: FeedbackRecord): FeedbackResponse {
     comments: record.comments?.map(toCommentResponse),
     screenshotUrl: record.screenshotUrl ?? null,
     screenshotRegion: record.screenshotRegion ?? null,
+    screenshotEngine: record.screenshotEngine ?? null,
     diagnostics: record.diagnostics ?? null,
   };
 }

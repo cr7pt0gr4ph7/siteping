@@ -121,6 +121,7 @@ export function buildFeedbackRecord(
     ),
     screenshotUrl: input.screenshotDataUrl ?? null,
     screenshotRegion: input.screenshotRegion ?? null,
+    screenshotEngine: input.screenshotEngine ?? null,
     diagnostics: input.diagnostics ?? null,
   };
 }

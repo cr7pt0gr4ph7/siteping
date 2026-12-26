@@ -104,7 +104,7 @@ Avec `tabcapture` :
 Avec les deux :
 
 - Une `screenshotRegion` — la position de l'annotation dans l'image, exprimée en fractions — voyage avec elle, pour que les dashboards puissent redessiner le rectangle par-dessus la capture.
-- Un `screenshotEngine` voyage aussi avec elle : le moteur qui a pris l'image, `"html2canvas"`, `"tabcapture"` ou le nom que donne votre propre moteur. Il est dans la requête que le widget envoie ; le serveur ne l'enregistre pas.
+- Un `screenshotEngine` voyage aussi avec elle : le moteur qui a pris l'image, `"html2canvas"`, `"tabcapture"` ou le nom que donne votre propre moteur. Il est enregistré avec le feedback et revient dans les réponses sous le nom `screenshotEngine`. Avec Prisma, il faut pour cela [la colonne](/fr/docs/adapters/prisma#schéma-de-base-de-données).
 - Capturée **une seule fois** par envoi, et réutilisée à chaque réessai.
 
 ## Masquer les données sensibles

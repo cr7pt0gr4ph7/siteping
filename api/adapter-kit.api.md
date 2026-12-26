@@ -209,6 +209,7 @@ export interface FeedbackCreateInput {
     message: string;
     projectName: string;
     screenshotDataUrl?: null | string | undefined;
+    screenshotEngine?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
     type: FeedbackType;
@@ -281,6 +282,7 @@ export interface FeedbackRecord {
     message: string;
     projectName: string;
     resolvedAt: Date | null;
+    screenshotEngine?: null | string | undefined;
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
