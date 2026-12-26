@@ -607,6 +607,9 @@ class SitepingAuthError extends SitepingError<"AUTH"> {
 
 interface SitepingBaseConfig {
     accentColor?: string | undefined;
+    canNavigateToPage?: ((options: {
+        url: string;
+    }) => boolean) | boolean | undefined;
     captureDiagnostics?: DiagnosticsCaptureOptions | boolean | undefined;
     debug?: boolean | undefined;
     deepLink?: SitepingDeepLinkOptions | boolean | undefined;
@@ -618,6 +621,9 @@ interface SitepingBaseConfig {
     identity?: SitepingIdentity | undefined;
     locale?: SitepingLocale | undefined;
     minViewportWidth?: number | undefined;
+    navigateToPage?: ((options: {
+        url: string;
+    }) => void) | undefined;
     onAnnotationEnd?: (() => void) | undefined;
     onAnnotationStart?: (() => void) | undefined;
     onClose?: (() => void) | undefined;

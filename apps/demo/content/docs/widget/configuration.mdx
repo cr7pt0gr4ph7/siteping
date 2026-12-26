@@ -76,10 +76,32 @@ For a client who reviews while your team triages. On top of it, the widget hides
 | `scopeAnnotationsByUrl` | `boolean` | `true` | Only show markers created on the current page. Filtered both server-side and client-side, so annotations can't leak across pages. `false` gives project-wide markers: a marker shows wherever its anchor resolves, for feedback on what every page shares, such as a header. The panel's list has its own scope, set by `defaultPanelScope` |
 | `defaultPanelScope` | `"page"` \| `"all"` | `"page"` | The scope the panel's list opens on: *This page*, or *All pages* for reviewers who triage across the whole site. They can still switch, and their choice holds until the widget is destroyed. The markers follow `scopeAnnotationsByUrl` either way |
 | `showClosedMarkers` | `boolean` | `true` | Show a marker for closed feedback too: a check for *resolved*, a slash for *won't fix*. `false` keeps only open and in-progress feedback on the page: the markers ask the server for those statuses alone, a closed marker never stacks with an open one, and a feedback resolved from the panel leaves the page as the list reloads. The panel's *All* and *Closed* tabs still list closed feedback; a closed feedback then has no marker for `focusFeedback()` to focus, and a `deepLink` to it opens its detail view alone, when the panel's list holds it |
+| `canNavigateToPage` | `boolean` or `({ url }) => boolean` | `false` | Whether *Go to annotation* can take the reviewer to an annotation on another page. `true` allows every annotation with a non-empty URL; a function decides from the annotation's page URL. See [Navigating between pages](#navigating-between-pages) |
+| `navigateToPage` | `({ url }) => void` | full page load | How *Go to annotation* navigates to another page that `canNavigateToPage` allows, e.g. through your client-side router |
 | `getPageScope` | `() => { url, urlPattern }` | pathname | Customize what "the current page" means — return a stable `url` (and optionally a template like `/products/:id` as `urlPattern`) so dynamic routes share their feedback |
 | `watchNavigation` | `boolean` | `true` | Re-fetch feedbacks on SPA navigation (History API patch + `popstate`/`hashchange`). Data only — it never scrolls or refocuses. Set `false` and call `refresh()` yourself to opt out |
 
 > The default page scope is `window.location.pathname` — by construction it contains no query string, so tokens or search params in the URL never reach the server. If you provide `getPageScope`, keep that property: return a path or a template, not `location.href`.
+
+### Navigating between pages
+
+By default, the detail view only shows **Go to annotation** for the current page's feedback (or, with `scopeAnnotationsByUrl: false`, for all of it, and looks for the element on the current page). Set `canNavigateToPage` to show it for other pages too:
+
+```ts
+initSiteping({
+  endpoint: "/api/siteping",
+  projectName: "my-project",
+  defaultPanelScope: "all",
+  canNavigateToPage: ({ url }) => url.startsWith("/docs/"),
+  navigateToPage: ({ url }) => router.push(url),
+});
+```
+
+`url` is the `url` of the page scope the feedback was left under: the pathname, or what your `getPageScope` returned. If that isn't an address of your site, map it to one in `navigateToPage`. The button opens the page; it doesn't scroll to the annotation there.
+
+> Feedback URLs come from whoever sent the feedback. The widget never navigates to one that isn't http(s) once resolved against the page, nor passes it to your functions, but an absolute URL can still lead to another site. If anyone can send feedback, prefer a function that checks the target over `true`.
+
+With `useSiteping`, both options follow re-renders. An error thrown by either function is logged and goes to `onError`, like a [panel action's](/docs/widget/panel-actions#errors).
 
 ## Callbacks
 
