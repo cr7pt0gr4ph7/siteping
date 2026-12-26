@@ -4,10 +4,10 @@ import type { CustomScreenshotEngine, ScreenshotEngine } from "@siteping/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isolateFromHost } from "../../src/host-isolation.js";
 
-const mocks = vi.hoisted(() => ({ render: vi.fn() }));
+const mocks = vi.hoisted(() => ({ render: vi.fn(), createRender: vi.fn() }));
 
-vi.mock(new URL("../../src/screenshot.js", import.meta.url).pathname, () => ({
-  captureAnnotatedScreenshot: mocks.render,
+vi.mock("@siteping/screenshot-html2canvas", () => ({
+  createHtml2CanvasEngine: mocks.createRender,
 }));
 
 const { resolveScreenshotEngines, takeScreenshot } = await import("../../src/screenshot-engines.js");
@@ -21,6 +21,7 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   mocks.render.mockReset().mockResolvedValue(RENDERED);
+  mocks.createRender.mockReset().mockReturnValue({ onScreenshot: mocks.render });
 });
 afterEach(() => warn.mockRestore());
 
@@ -73,7 +74,7 @@ describe("takeScreenshot", () => {
 
   it("stops at the first engine that works", async () => {
     expect(await takeScreenshot(rect, [HTML2CANVAS, custom])).toEqual(RENDERED);
-    expect(mocks.render).toHaveBeenCalledExactlyOnceWith(rect, undefined);
+    expect(mocks.render).toHaveBeenCalledExactlyOnceWith(context);
   });
 
   it("goes on when the rendering gives nothing", async () => {
@@ -86,7 +87,7 @@ describe("takeScreenshot", () => {
 
   it("hands the engine its options", async () => {
     await takeScreenshot(rect, [{ engine: "html2canvas", options: { maxWidth: 800 } }]);
-    expect(mocks.render).toHaveBeenCalledExactlyOnceWith(rect, { maxWidth: 800 });
+    expect(mocks.createRender).toHaveBeenCalledExactlyOnceWith({ maxWidth: 800 });
   });
 
   it("resolves null, and never rejects, when every engine fails", async () => {

@@ -43,6 +43,32 @@ The next engine is tried when one isn't available, fails, or gives nothing.
 | `"html2canvas"` | `quality` | `0.85` | JPEG quality, from 0 to 1 |
 | `"html2canvas"` | `maxWidth` | `1200` | A wider image is scaled down to this many pixels |
 
+### The engine as a package
+
+The built-in engine is a package of its own. The widget installs it and downloads it only when it needs it, so the name above is all you need. Import the engine to use it inside [an engine of your own](#your-own-engine):
+
+```ts
+import { createHtml2CanvasEngine } from "@siteping/screenshot-html2canvas";
+
+const html2canvas = createHtml2CanvasEngine({ maxWidth: 1600 });
+
+initSiteping({
+  endpoint: "/api/siteping",
+  projectName: "my-project",
+  enableScreenshot: true,
+  screenshotEngine: {
+    // No image without the consent given in your own banner.
+    onScreenshot: (context) => (hasConsent() ? html2canvas.onScreenshot(context) : null),
+  },
+});
+```
+
+| Package | Exports |
+|---|---|
+| `@siteping/screenshot-html2canvas` | `createHtml2CanvasEngine(options)`, with the options above |
+
+Add the package to your own dependencies.
+
 ### Your own engine
 
 Pass an object with an `onScreenshot` function to take the image yourself, here with a rendering library:

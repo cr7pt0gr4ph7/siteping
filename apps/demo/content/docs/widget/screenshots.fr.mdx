@@ -43,6 +43,32 @@ Le moteur suivant est essayé quand un moteur n'est pas disponible, échoue ou n
 | `"html2canvas"` | `quality` | `0.85` | Qualité JPEG, de 0 à 1 |
 | `"html2canvas"` | `maxWidth` | `1200` | Une image plus large est réduite à ce nombre de pixels |
 
+### Le moteur en package
+
+Le moteur intégré est un package à part. Le widget l'installe et ne le télécharge que lorsqu'il en a besoin : le nom ci-dessus suffit. Importez le moteur pour vous en servir dans [votre propre moteur](#votre-propre-moteur) :
+
+```ts
+import { createHtml2CanvasEngine } from "@siteping/screenshot-html2canvas";
+
+const html2canvas = createHtml2CanvasEngine({ maxWidth: 1600 });
+
+initSiteping({
+  endpoint: "/api/siteping",
+  projectName: "mon-projet",
+  enableScreenshot: true,
+  screenshotEngine: {
+    // Pas d'image sans l'accord de votre propre bannière.
+    onScreenshot: (context) => (hasConsent() ? html2canvas.onScreenshot(context) : null),
+  },
+});
+```
+
+| Package | Exporte |
+|---|---|
+| `@siteping/screenshot-html2canvas` | `createHtml2CanvasEngine(options)`, avec les options ci-dessus |
+
+Ajoutez le package à vos propres dépendances.
+
 ### Votre propre moteur
 
 Passez un objet avec une fonction `onScreenshot` pour prendre l'image vous-même, ici avec une bibliothèque de rendu :

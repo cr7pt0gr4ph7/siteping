@@ -119,15 +119,17 @@ vi.mock(new URL("../../src/popup.js", import.meta.url).pathname, () => ({
   }),
 }));
 
-// Mock the screenshot module — jsdom can't drive html2canvas-pro. The annotator
+// Mock the rendering engine — jsdom can't drive html2canvas-pro. The annotator
 // only calls `captureAnnotatedScreenshot` when constructed with
 // `enableScreenshot: true`; the capture tests below flip the resolved value.
 const screenshotMocks = vi.hoisted(() => ({
   captureAnnotatedScreenshot: vi.fn(),
 }));
 
-vi.mock(new URL("../../src/screenshot.js", import.meta.url).pathname, () => ({
-  captureAnnotatedScreenshot: screenshotMocks.captureAnnotatedScreenshot,
+vi.mock("@siteping/screenshot-html2canvas", () => ({
+  createHtml2CanvasEngine: () => ({
+    onScreenshot: ({ rect }: { rect: DOMRect }) => screenshotMocks.captureAnnotatedScreenshot(rect),
+  }),
 }));
 
 // Mock anchor helpers to avoid @medv/finder dependency in jsdom

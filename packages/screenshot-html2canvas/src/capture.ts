@@ -1,10 +1,10 @@
 /**
- * Screenshot capture via html2canvas-pro.
+ * Screenshot capture via html2canvas-pro: the widget's `html2canvas`
+ * engine.
  *
- * `html2canvas-pro` is a regular `dependency` of `@siteping/widget` — every
- * install gets it. We dynamic-import it so bundlers emit a separate chunk
- * loaded only when `enableScreenshot: true` triggers the first capture;
- * hosts that never enable screenshots pay only the disk-space cost.
+ * `html2canvas-pro` is a regular `dependency` of this package. We
+ * dynamic-import it so bundlers emit a separate chunk loaded only on the
+ * first render: importing the engine itself stays cheap.
  *
  * Why the fork rather than html2canvas itself: the original parses only
  * `rgb()` / `hsl()` and has been unmaintained since 2022. Browsers now hand

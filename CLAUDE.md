@@ -18,7 +18,7 @@
 - `bun run schema:update`: rewrite `api/database-schema.json` (the frozen DB schema, from `SITEPING_MODELS`) after an intended change; `packages/core/__tests__/schema-snapshot.test.ts` fails while it is stale and, against it, refuses (update included) a removed model or field, a changed type or relation, a nullable field made required, a new required column without a literal default (`@updatedAt`: `default: "now()"`), and any default on a MySQL TEXT/BLOB/JSON column (see CONTRIBUTING "Database schema snapshot")
 
 ## Architecture
-- **Monorepo** with bun workspaces — 12 packages in `packages/`:
+- **Monorepo** with bun workspaces — 13 packages in `packages/`:
   - `@siteping/core` — shared types, schema, store errors + helpers (internal, not published, no release-please entry, no npm publish job)
   - `@siteping/widget` — browser feedback widget (Shadow DOM, closed mode). Accepts `store` option for client-side mode (no server needed)
   - `@siteping/dashboard` — Linear-style triage inbox React component (`<SitepingInbox />` + headless `useSitepingInbox()`); no Shadow DOM — scoped `spd-` classes + `--spd-*` CSS vars injected once
@@ -26,6 +26,7 @@
   - `@siteping/adapter-prisma` — PrismaStore + `createSitepingHandler` delegating to `@siteping/server` (`workspace:^` dependency, pinned by release.yml at publish; its publish job waits for the idempotent `publish-server`); `@prisma/client` optional peer
   - `@siteping/adapter-drizzle` — Drizzle ORM store: `/pg` (any PostgreSQL driver, Neon HTTP included) and `/libsql` (Turso); `drizzle-orm` peer, mounted through `@siteping/server`
   - `@siteping/screenshot-storage` — ready-made `ScreenshotStorage` for the stores: `createScreenshotStorage(objectStore)` over `/s3` (SigV4 on Web Crypto, no AWS SDK), `/cloudflare-images`, `/drizzle-pg`, `/drizzle-libsql`, `/filesystem` (the only Node entry) and `/memory`, plus `createScreenshotServeHandler` (own keys only, inert images inline); random key per upload, `drizzle-orm` optional peer
+  - `@siteping/screenshot-html2canvas` — the widget's built-in screenshot engine (`"html2canvas"`), a factory of a `CustomScreenshotEngine`; browser only. `workspace:^` dependency of the widget, which `import()`s it on first use (inlined in the IIFE) and passes what it needs in the `ScreenshotContext`: it never imports the widget; pinned by release.yml, publish job idempotent and before the widget's
   - `@siteping/integration-issues` — `createIssueTrackerHooks` (server lifecycle hooks) over an `IssueTracker` port, providers `/github` and `/gitlab`: one issue per feedback, linked by a marker on the body's first line (the only line parsed), visitor text quoted as code; no `@siteping/server` dependency: its hooks restate the server's types structurally (type test locks them, `check:consistency` forbids the import), so one 0.x release installs next to any server
   - `@siteping/adapter-memory` — in-memory adapter (testing, demos, serverless)
   - `@siteping/adapter-localstorage` — client-side localStorage adapter (demos, prototyping)

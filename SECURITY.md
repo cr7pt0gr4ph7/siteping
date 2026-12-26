@@ -51,6 +51,7 @@ This policy applies to all packages in the `@siteping/*` scope:
 - `@siteping/adapter-drizzle`
 - `@siteping/integration-issues`
 - `@siteping/screenshot-storage`
+- `@siteping/screenshot-html2canvas`
 - `@siteping/adapter-memory`
 - `@siteping/adapter-localstorage`
 - `@siteping/adapter-kit`

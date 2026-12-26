@@ -68,6 +68,11 @@
       "release-type": "node",
       "component": "integration-issues",
       "bump-minor-pre-major": true
+    },
+    "packages/screenshot-html2canvas": {
+      "release-type": "node",
+      "component": "screenshot-html2canvas",
+      "bump-minor-pre-major": true
     }
   }
 }

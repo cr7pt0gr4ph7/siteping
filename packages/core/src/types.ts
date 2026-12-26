@@ -181,13 +181,14 @@ export interface Html2CanvasEngineOptions {
 }
 
 /**
- * The built-in screenshot engine, with its options. The widget loads it on
- * first use.
+ * The built-in screenshot engine, with its options. It is a package of its own,
+ * which the widget loads on first use.
  */
 export interface ScreenshotEngineOptions {
   /**
    * The area around the annotation, rebuilt from the DOM by html2canvas-pro. No
    * prompt, in every browser, but some content can't be redrawn.
+   * `@siteping/screenshot-html2canvas`.
    */
   html2canvas: Html2CanvasEngineOptions;
 }

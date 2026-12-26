@@ -37,12 +37,9 @@ type Factories = {
   [Name in ScreenshotEngineName]: (options?: ScreenshotEngineOptions[Name]) => CustomScreenshotEngine;
 };
 
-/** Each built-in engine is a chunk of its own, loaded on first use. */
+/** Each built-in engine is a package of its own, loaded on first use. */
 const LOADERS: { [Name in ScreenshotEngineName]: () => Promise<Factories[Name]> } = {
-  html2canvas: async () => {
-    const { captureAnnotatedScreenshot } = await import("./screenshot.js");
-    return (options) => ({ onScreenshot: ({ rect }) => captureAnnotatedScreenshot(rect, options) });
-  },
+  html2canvas: async () => (await import("@siteping/screenshot-html2canvas")).createHtml2CanvasEngine,
 };
 
 async function createEngine<Name extends ScreenshotEngineName>({

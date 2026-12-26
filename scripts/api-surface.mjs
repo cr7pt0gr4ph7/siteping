@@ -40,8 +40,8 @@ const require = createRequire(import.meta.url);
 const ts = require("typescript");
 
 // The packages that go 1.0 together (#421). `cli` ships a binary and no
-// programmatic API; adapter-drizzle, screenshot-storage and
-// integration-issues stay 0.x for now — add a name here when one goes 1.0.
+// programmatic API; adapter-drizzle, screenshot-storage,
+// screenshot-html2canvas and integration-issues stay 0.x for now — add a name here when one goes 1.0.
 const PACKAGES = [
   "widget",
   "dashboard",
