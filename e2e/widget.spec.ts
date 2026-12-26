@@ -1412,14 +1412,14 @@ test.describe("Go to annotation", () => {
   // the feedback when no pin has a box to scroll to.
   const STORED_SCROLL_Y = 500;
 
-  async function seed(page: Page, project: string, anchor: Record<string, unknown>) {
+  async function seed(page: Page, project: string, anchor: Record<string, unknown>, url = "/") {
     await page.request.get(`http://localhost:3999/api/reset?projectName=${project}`);
     await page.request.post("http://localhost:3999/api/siteping", {
       data: {
         projectName: project,
         type: "bug",
         message: "Go to annotation feedback",
-        url: "/",
+        url,
         viewport: "1280x720",
         userAgent: "Playwright",
         authorName: "Test",
@@ -1464,6 +1464,26 @@ test.describe("Go to annotation", () => {
     await goToAnnotation(page);
 
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(STORED_SCROLL_Y);
+  });
+
+  test("loads the annotation's page under canNavigateToPage", async ({ page, browserName }) => {
+    const project = `e2e-${browserName}-goto-page`;
+    const anchor = { cssSelector: "#target-element", xpath: "/html/body/main", textSnippet: "", elementTag: "MAIN" };
+    await seed(page, project, anchor, "/embed");
+    await page.evaluate(async (projectName) => {
+      (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+      const { initSiteping } = await import("/widget.js" as string);
+      initSiteping({
+        endpoint: "/api/siteping",
+        projectName,
+        forceShow: true,
+        defaultPanelScope: "all",
+        canNavigateToPage: true,
+      });
+    }, project);
+    await goToAnnotation(page);
+
+    await expect(page).toHaveURL("http://localhost:3999/embed");
   });
 
   test("follows a fragment link clicked on the page", async ({ page, browserName }) => {

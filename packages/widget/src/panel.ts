@@ -50,7 +50,7 @@ import {
 import type { MarkerManager } from "./markers.js";
 import type { OwnFeedback } from "./own-feedback.js";
 import { type MarkerFilter, markerQuery, pageMarkers } from "./page-markers.js";
-import { normalizePanelActions } from "./panel-actions.js";
+import { normalizePanelActions, safeHref } from "./panel-actions.js";
 import { BulkActions, type TriagePermission } from "./panel-bulk.js";
 import { DetailView } from "./panel-detail.js";
 import { createPageGroupHeader, groupFeedbacksByPage, PanelSortControls, sortFeedbacks } from "./panel-sort.js";
@@ -65,6 +65,7 @@ const OPEN_FEEDBACK_STATUSES: readonly FeedbackStatus[] = FEEDBACK_STATUSES.filt
 
 /** The list's scope filter: the current page, its route template, or the whole project. */
 type PanelScope = "page" | "template" | "all";
+type PageNavigation = Pick<SitepingConfig, "canNavigateToPage" | "navigateToPage">;
 
 /** An ARIA list for cards (each card is its `listitem`), named `label`. */
 function cardList(className: string, label: string): HTMLElement {
@@ -162,6 +163,8 @@ export class Panel {
   // the current page (or template) and filter markers accordingly.
   private readonly getScope: () => PageScope;
   private readonly scopeAnnotationsByUrl: boolean;
+  /** The host's say on "Go to annotation" across pages. Read at each use: `useSiteping` keeps it live. */
+  private readonly pageNavigation: PageNavigation;
   /** Which feedback gets a marker: `scopeAnnotationsByUrl` and `showClosedMarkers`. */
   private readonly markerFilter: MarkerFilter;
   /** "page" = current url, "template" = url pattern, "all" = no scope filter */
@@ -186,6 +189,7 @@ export class Panel {
       scopeAnnotationsByUrl: boolean;
       showClosedMarkers?: boolean | undefined;
       defaultPanelScope?: SitepingConfig["defaultPanelScope"];
+      pageNavigation?: PageNavigation | undefined;
       panelActions?: readonly SitepingPanelAction[] | undefined;
       ownFeedback?: Pick<OwnFeedback, "ids" | "remove"> | undefined;
       resolveIdentity?: () => Promise<SitepingIdentity | null>;
@@ -197,6 +201,7 @@ export class Panel {
     this.resolveIdentity = options?.resolveIdentity ?? (async () => null);
     this.getScope = options?.getScope ?? (() => ({ url: window.location.pathname, urlPattern: null }));
     this.scopeAnnotationsByUrl = options?.scopeAnnotationsByUrl ?? true;
+    this.pageNavigation = options?.pageNavigation ?? {};
     this.markerFilter = { byUrl: this.scopeAnnotationsByUrl, closed: options?.showClosedMarkers ?? true };
     // Anything but "all" opens on the page, an untyped caller's typo included
     this.initialScopeFilter = options?.defaultPanelScope === "all" ? "all" : "page";
@@ -337,10 +342,17 @@ export class Panel {
           }
         },
         // Same rule as the page markers: another page's scroll offset and
-        // anchor mean nothing here (reachable via the "all pages" scope).
-        canGoToAnnotation: (fb) => !this.scopeAnnotationsByUrl || fb.url === this.getScope().url,
+        // anchor mean nothing here (reachable via the "all pages" scope),
+        // unless the host lets the button navigate to that page.
+        canGoToAnnotation: (fb) => !this.scopeAnnotationsByUrl || this.isOnPage(fb) || this.canNavigateTo(fb),
         lostNote: (id) => this.lostNote(id),
         onGoToAnnotation: (fb) => {
+          if (!this.isOnPage(fb) && this.canNavigateTo(fb)) {
+            // The phone sheet would cover the page a client-side router shows.
+            if (isCompactViewport()) this.close();
+            void this.navigateTo(fb);
+            return;
+          }
           if (fb.annotations.length > 0) {
             const ann = fb.annotations[0];
             if (!ann) return;
@@ -1198,6 +1210,39 @@ export class Panel {
     card.appendChild(body);
 
     return card;
+  }
+
+  /** Whether `feedback` was left on the current page. */
+  private isOnPage(feedback: FeedbackResponse): boolean {
+    return feedback.url === this.getScope().url;
+  }
+
+  /**
+   * Whether the host lets "Go to annotation" navigate to `feedback`'s page.
+   * The URL is visitor input, so anything but http(s) is refused before the
+   * host sees it: its router may well assign it to `location`.
+   */
+  private canNavigateTo({ url }: FeedbackResponse): boolean {
+    if (!url.trim() || !safeHref(url)?.startsWith("http")) return false;
+    try {
+      const allowed = this.pageNavigation.canNavigateToPage;
+      return Boolean(typeof allowed === "function" ? allowed({ url }) : allowed);
+    } catch (error) {
+      this.reportActionError(error);
+      return false;
+    }
+  }
+
+  /** Navigate to `feedback`'s page, through the host's `navigateToPage` when set. Never rejects. */
+  private async navigateTo({ url }: FeedbackResponse): Promise<void> {
+    try {
+      const navigate = this.pageNavigation.navigateToPage;
+      // Awaited for an async callback, which a `void` signature accepts
+      if (navigate) await navigate({ url });
+      else window.location.assign(url);
+    } catch (error) {
+      this.reportActionError(error);
+    }
   }
 
   /** Whether the visitor may triage `feedback` this way: never in reviewer mode, else unless the server refuses. */

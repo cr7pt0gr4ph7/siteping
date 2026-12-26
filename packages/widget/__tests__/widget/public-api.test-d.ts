@@ -80,6 +80,22 @@ describe("defaultPanelScope", () => {
   });
 });
 
+describe("page navigation", () => {
+  it("takes a boolean or a predicate, and a navigation callback, in both modes", () => {
+    expectTypeOf(initSiteping).toBeCallableWith({
+      projectName: "p",
+      endpoint: "/api/siteping",
+      canNavigateToPage: ({ url }) => url.startsWith("/"),
+      navigateToPage: ({ url }) => void url,
+    });
+    expectTypeOf(initSiteping).toBeCallableWith({ projectName: "p", store, canNavigateToPage: true });
+    expectTypeOf<SitepingConfig["canNavigateToPage"]>().toEqualTypeOf<
+      boolean | ((options: { url: string }) => boolean) | undefined
+    >();
+    expectTypeOf<SitepingConfig["navigateToPage"]>().toEqualTypeOf<((options: { url: string }) => void) | undefined>();
+  });
+});
+
 describe("showClosedMarkers", () => {
   it("is a shared boolean option, in both modes", () => {
     expectTypeOf(initSiteping).toBeCallableWith({

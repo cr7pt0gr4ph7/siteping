@@ -498,6 +498,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
           scopeAnnotationsByUrl,
           showClosedMarkers,
           defaultPanelScope: config.defaultPanelScope,
+          pageNavigation: config,
           panelActions: config.panelActions,
           ownFeedback: own,
           resolveIdentity,
