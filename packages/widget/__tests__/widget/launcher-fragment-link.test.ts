@@ -3,7 +3,7 @@
 import { MemoryStore } from "@siteping/adapter-memory";
 import type { FeedbackStatus, SitepingStoreConfig } from "@siteping/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mockMatchMedia } from "../helpers.js";
+import { mockMatchMedia, mockMediaQueries, PHONE_MEDIA } from "../helpers.js";
 
 mockMatchMedia(false);
 
@@ -211,6 +211,52 @@ describe("launcher: fragmentLink", () => {
 
     window.location.hash = `siteping=${closed}`;
     await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
+  });
+
+  describe("with navigate=1", () => {
+    afterEach(() => mockMatchMedia(false));
+
+    it("opens the detail view on desktop", async () => {
+      window.history.replaceState(null, "", `/#siteping=${first},navigate=1`);
+      start();
+
+      await vi.waitFor(() => expect(detailText()).toContain("feedback first"));
+      expect(pinScrolls).toEqual([first]);
+    });
+
+    it("leaves the panel closed on phones", async () => {
+      mockMediaQueries(PHONE_MEDIA);
+      window.history.replaceState(null, "", `/#siteping=${first},navigate=1`);
+      start();
+
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      await idle();
+      expect(panelOpen()).toBe(false);
+    });
+
+    it.each(["open", "closed"])("hides a panel already open on phones (%s feedback)", async (status) => {
+      mockMediaQueries(PHONE_MEDIA);
+      const id = status === "open" ? first : closed;
+      start({ showClosedMarkers: false });
+      instance!.open();
+      await vi.waitFor(() => expect(shadow().querySelector(`.sp-card[data-feedback-id="${id}"]`)).not.toBeNull());
+
+      window.location.hash = `siteping=${id},navigate=1`;
+      await vi.waitFor(() => expect(panelOpen()).toBe(false));
+    });
+
+    it("leaves a panel already open alone when the link says panel=0, or matches nothing", async () => {
+      mockMediaQueries(PHONE_MEDIA);
+      start();
+      instance!.open();
+      await vi.waitFor(() => expect(shadow().querySelector(".sp-card")).not.toBeNull());
+
+      window.location.hash = `siteping=${first},panel=0,navigate=1`;
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      window.location.hash = "siteping=nope,navigate=1";
+      await idle();
+      expect(panelOpen()).toBe(true);
+    });
   });
 
   it("stops following after destroy()", async () => {

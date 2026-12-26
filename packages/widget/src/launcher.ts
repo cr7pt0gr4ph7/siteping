@@ -693,20 +693,19 @@ export function launch(config: SitepingConfig): SitepingInstance {
 
   /**
    * Focus the feedback of a `deepLink` or `fragmentLink` value: `<id>`, or
-   * `<id>,panel=0` to leave the panel closed. A `deepLink` also takes
-   * `<id>,navigate=1`, which acts as "Go to annotation" does: the panel shows
-   * on desktop, but not on phones, where its sheet would cover the page. An
-   * explicit `panel` wins. Call it once the page's markers are rendered.
+   * `<id>,panel=0` to leave the panel closed. `<id>,navigate=1` acts as "Go
+   * to annotation" does: the panel shows on desktop, but not on phones, where
+   * its sheet would cover the page, and closes if it was open. An explicit
+   * `panel` wins. Call it once the page's markers are rendered.
    * Failures are non-fatal: an unknown ID just leaves the page as the user
    * found it.
    */
-  const followLink = (link: string, isDeepLink = false): void => {
+  const followLink = (link: string): void => {
     const focusId = link.replace(/(,(panel|navigate)=[^,]*)+$/, "");
     if (!focusId) return;
     const flags = link.slice(focusId.length);
-    const keepClosed = flags.includes(",panel=")
-      ? flags.includes(",panel=0")
-      : isDeepLink && flags.includes(",navigate=1") && isCompactViewport();
+    const hidePanel = flags.includes(",navigate=1") && !flags.includes(",panel=") && isCompactViewport();
+    const keepClosed = hidePanel || flags.includes(",panel=0");
     const scope = getScope();
     const generation = markerGeneration;
     const wasOpen = panelInstance?.isCurrentlyOpen;
@@ -722,8 +721,12 @@ export function launch(config: SitepingConfig): SitepingInstance {
           panel.showFeedback(focusId);
         })
         .catch((err) => log("link could not open the feedback:", err));
-    if (matched) {
+    const showPanel = () => {
       if (!keepClosed) openDetail();
+      else if (hidePanel) panelInstance?.close();
+    };
+    if (matched) {
+      showPanel();
     } else if (!showClosedMarkers) {
       // Under `showClosedMarkers: false` a closed feedback has no
       // marker to focus, but a link to it still highlights its
@@ -744,7 +747,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
           const withClosed: MarkerFilter = { ...markerFilter, closed: true };
           if (pageMarkers([linked], scope, withClosed).length === 0) return;
           markers.revealHighlight(linked);
-          if (!keepClosed) openDetail();
+          showPanel();
         })
         .catch((err) => log("link could not load the feedback:", err));
     }
@@ -789,9 +792,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
       markers.render(pageMarkers(feedbacks, initialScope, markerFilter));
       // Apply deeplink focus once markers exist; the fragment names the more
       // specific target when the URL holds both links.
-      const fragmentLink = readFragmentLink();
-      if (fragmentLink) followLink(fragmentLink);
-      else followLink(readLink(window.location.search, deepLinkOpts), true);
+      followLink(readFragmentLink() || readLink(window.location.search, deepLinkOpts));
     })
     .catch((err) => {
       log("Failed to load initial markers:", err);
