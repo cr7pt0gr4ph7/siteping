@@ -73,6 +73,7 @@ export const ru: Translations = {
   "popup.textareaAria": "Сообщение",
   "popup.submitHintMac": "⌘+Enter — отправить",
   "popup.submitHintOther": "Ctrl+Enter — отправить",
+  "popup.wholePage": "Снимок всей страницы",
   "popup.cancel": "Отмена",
   "popup.submit": "Отправить",
 

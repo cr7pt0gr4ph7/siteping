@@ -132,6 +132,7 @@ export interface ScreenshotContext {
         readonly x: number;
         readonly y: number;
     };
+    readonly wholeViewport: boolean;
 }
 
 export type ScreenshotEngine = BuiltInScreenshotEngine | CustomScreenshotEngine;
@@ -369,6 +370,7 @@ export interface Translations {
     "popup.submitHintMac": string;
     "popup.submitHintOther": string;
     "popup.textareaAria": string;
+    "popup.wholePage": string;
     "scope.all": string;
     "scope.label": string;
     "scope.thisPage": string;

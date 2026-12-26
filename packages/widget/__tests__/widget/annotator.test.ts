@@ -128,7 +128,8 @@ const screenshotMocks = vi.hoisted(() => ({
 
 vi.mock("@siteping/screenshot-html2canvas", () => ({
   createHtml2CanvasEngine: () => ({
-    onScreenshot: ({ rect }: { rect: DOMRect }) => screenshotMocks.captureAnnotatedScreenshot(rect),
+    onScreenshot: ({ rect, wholeViewport }: { rect: DOMRect; wholeViewport: boolean }) =>
+      screenshotMocks.captureAnnotatedScreenshot(rect, wholeViewport),
   }),
 }));
 
@@ -1724,6 +1725,18 @@ describe("Annotator", () => {
         expect(second.screenshotDataUrl).toBe("data:image/jpeg;base64,CAP");
         expect(second.screenshotRegion).toEqual(capture.region);
         expect(second.screenshotEngine).toBe("html2canvas");
+
+        // "Capture whole page" turned on before another retry: that image is wanted now.
+        capturingBus.emit("feedback:error", new Error("network blip"));
+        await expect(retry).rejects.toThrow("network blip");
+        const whole = { type: "bug", message: "Test message", wholeViewport: true };
+        void popupMocks.capturedOnSubmit!(whole).catch(() => {});
+        await vi.waitFor(() => {
+          expect(completeListener).toHaveBeenCalledTimes(3);
+        });
+        expect(screenshotMocks.captureAnnotatedScreenshot.mock.calls.map(([, wholeViewport]) => wholeViewport)).toEqual(
+          [false, true],
+        );
       } finally {
         capturing.destroy();
       }

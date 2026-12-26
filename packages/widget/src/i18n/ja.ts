@@ -73,6 +73,7 @@ export const ja: Translations = {
   "popup.textareaAria": "フィードバック本文",
   "popup.submitHintMac": "⌘+Enter で送信",
   "popup.submitHintOther": "Ctrl+Enter で送信",
+  "popup.wholePage": "ページ全体を撮影",
   "popup.cancel": "キャンセル",
   "popup.submit": "送信",
 

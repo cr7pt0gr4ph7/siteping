@@ -22,6 +22,7 @@ const rect = new DOMRect(300, 200, 200, 100); // of a 1024x768 viewport
 /** What the widget passes: its own elements are marked `data-widget` here. */
 const context = {
   rect,
+  wholeViewport: false,
   ignoreElement: () => false,
   isWidgetElement: (node: object) => (node as Element).hasAttribute("data-widget"),
 };
@@ -161,6 +162,17 @@ describe("captureTab", () => {
 
   it("gives no image of an area out of view, even with its surroundings in view", async () => {
     await expect(captureTab({ ...context, rect: new DOMRect(0, 780, 100, 100) })).rejects.toThrow("out of view");
+  });
+
+  it("takes the whole viewport, with the annotation's place in it", async () => {
+    const whole = { ...context, wholeViewport: true };
+    const { region } = await captureTab(whole);
+    expect(crop()).toEqual([0, 0, 1024, 768]);
+    expect(region).toEqual({ xPct: 0.293, yPct: 0.2604, wPct: 0.1953, hPct: 0.1302 });
+
+    // An annotation scrolled out of view doesn't matter then.
+    expect((await captureTab({ ...whole, rect: new DOMRect(0, 900, 100, 100) })).region).toBeNull();
+    expect(crop()).toEqual([0, 0, 1024, 768]);
   });
 
   it("zooms with the visitor's pinch", async () => {

@@ -319,6 +319,7 @@ describe("captureAnnotatedScreenshot — onclone settles the clone's scroll", ()
 describe("createHtml2CanvasEngine", () => {
   const context = {
     rect: new DOMRect(500, 500, 100, 100),
+    wholeViewport: false,
     ignoreElement: () => false,
     isWidgetElement: () => false,
   };
@@ -330,6 +331,20 @@ describe("createHtml2CanvasEngine", () => {
       engine: "html2canvas",
     });
     expect(lastCaptureOptions()).toMatchObject({ x: 440, y: 440, width: 220, height: 220 });
+  });
+
+  it("renders the whole viewport, with the annotation's place in it", async () => {
+    setScroll(0, 1000);
+    const whole = { ...context, wholeViewport: true };
+    const { innerWidth, innerHeight } = window; // 1024x768
+    const { region } = (await createHtml2CanvasEngine().onScreenshot(whole))!;
+    expect(lastCaptureOptions()).toMatchObject({ x: 0, y: 1000, width: innerWidth, height: innerHeight });
+    expect(region).toEqual({ xPct: 0.4883, yPct: 0.651, wPct: 0.0977, hPct: 0.1302 });
+
+    const cut = { ...whole, rect: new DOMRect(500, 668, 100, 400) };
+    expect((await createHtml2CanvasEngine().onScreenshot(cut))!.region).toMatchObject({ yPct: 0.8698, hPct: 0.1302 });
+    const outOfView = { ...whole, rect: new DOMRect(0, -500, 100, 100) };
+    expect((await createHtml2CanvasEngine().onScreenshot(outOfView))!.region).toBeNull();
   });
 
   it("applies the quality", async () => {

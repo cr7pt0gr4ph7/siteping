@@ -210,6 +210,12 @@ export interface ScreenshotContext {
   /** The annotated area, in CSS pixels from the top left corner of the viewport. */
   readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
   /**
+   * True when the visitor turned on "Capture whole page": the image should show
+   * all of the page that is visible in the viewport, not only the annotated
+   * area.
+   */
+  readonly wholeViewport: boolean;
+  /**
    * True for what the image must not show: the widget itself, and the elements
    * masked with `data-siteping-ignore="true"`, descendants included. Takes any
    * DOM node, so it fits the filter option of DOM rendering libraries. The

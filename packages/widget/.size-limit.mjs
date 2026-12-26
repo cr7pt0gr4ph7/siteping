@@ -12,13 +12,13 @@ export default [
   {
     name: "ESM first load (index.js + static chunks)",
     path: firstLoad(dir, "dist/index.js"),
-    limit: "52 KB",
+    limit: "53.5 KB",
     gzip: true,
   },
   {
     name: "React entry first load (react.js + static imports)",
     path: firstLoad(dir, "dist/react.js"),
-    limit: "53 KB",
+    limit: "54 KB",
     gzip: true,
   },
   {
@@ -30,7 +30,7 @@ export default [
   {
     name: "Locale dictionaries, all eight summed (lazy)",
     path: lazyLoad(dir, "dist/index.js", /^(de|es|fr|it|ja|ko|pt|ru)-/),
-    limit: "17 KB",
+    limit: "18.5 KB",
     gzip: true,
   },
   {
@@ -43,7 +43,7 @@ export default [
   {
     name: "IIFE script bundle (index.global.js)",
     path: "dist/index.global.js",
-    limit: "151 KB",
+    limit: "151.5 KB",
     gzip: true,
   },
 ];

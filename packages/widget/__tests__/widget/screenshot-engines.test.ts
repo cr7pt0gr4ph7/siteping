@@ -26,7 +26,12 @@ const RENDERED = {
   engine: "html2canvas",
 };
 const rect = new DOMRect(10, 20, 30, 40);
-const context = { rect, ignoreElement: expect.any(Function), isWidgetElement: expect.any(Function) };
+const context = {
+  rect,
+  wholeViewport: false,
+  ignoreElement: expect.any(Function),
+  isWidgetElement: expect.any(Function),
+};
 
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -91,6 +96,13 @@ describe("takeScreenshot", () => {
     mocks.captureTab.mockClear();
     expect(await takeScreenshot(rect, [HTML2CANVAS, TABCAPTURE])).toEqual(RENDERED);
     expect(mocks.captureTab).not.toHaveBeenCalled();
+  });
+
+  it("tells every engine to take the whole viewport", async () => {
+    mocks.captureTab.mockReturnValue(null);
+    await takeScreenshot(rect, [TABCAPTURE, HTML2CANVAS], true);
+    expect(mocks.captureTab).toHaveBeenCalledExactlyOnceWith({ ...context, wholeViewport: true });
+    expect(mocks.render).toHaveBeenCalledExactlyOnceWith({ ...context, wholeViewport: true });
   });
 
   it("goes on when the browser can't capture a tab, without a warning", async () => {

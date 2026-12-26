@@ -7,5 +7,5 @@ import { captureAnnotatedScreenshot } from "./capture.js";
  * sees nothing. The widget's `"html2canvas"` is this engine.
  */
 export function createHtml2CanvasEngine(options: Html2CanvasEngineOptions = {}): CustomScreenshotEngine {
-  return { onScreenshot: ({ rect }) => captureAnnotatedScreenshot(rect, options) };
+  return { onScreenshot: ({ rect, wholeViewport }) => captureAnnotatedScreenshot(rect, options, wholeViewport) };
 }

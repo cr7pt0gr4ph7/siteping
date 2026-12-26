@@ -378,7 +378,12 @@ describe("useSiteping", () => {
     expect(builtIn).toEqual({ engine: "tabcapture" });
     expect(malformed).toBeNull(); // left for the widget to warn about
 
-    const context = { rect: new DOMRect(1, 2, 3, 4), ignoreElement: () => false, isWidgetElement: () => false };
+    const context = {
+      rect: new DOMRect(1, 2, 3, 4),
+      wholeViewport: false,
+      ignoreElement: () => false,
+      isWidgetElement: () => false,
+    };
     rerender(<Probe config={config([{ engine: "tabcapture" }, { onScreenshot: second }])} />);
     expect(await custom.onScreenshot(context)).toEqual({ dataUrl: "data:image/png;base64,AA", engine: "mine" });
     expect(second).toHaveBeenCalledExactlyOnceWith(context);

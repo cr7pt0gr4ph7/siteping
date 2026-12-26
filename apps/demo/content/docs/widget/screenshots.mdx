@@ -74,6 +74,7 @@ initSiteping({
 It receives:
 
 - `rect`: the annotated area (`x`, `y`, `width`, `height`), in CSS pixels from the top left corner of the viewport.
+- `wholeViewport`: `true` when the client turned on [Capture whole page](#the-whole-visible-page): show all that the viewport shows, not only the annotated area.
 - `ignoreElement(node)`: `true` for the widget itself and for [masked elements](#privacy-masking). **Leaving them out is up to your engine**: the widget can't check the image.
 - `isWidgetElement(node)`: `true` for the widget only, for an engine that treats the widget and masked elements differently.
 
@@ -106,6 +107,12 @@ With both:
 - A `screenshotRegion` — the annotation's position inside the image as fractions — travels with it, so dashboards can re-draw the rectangle on top of the screenshot.
 - A `screenshotEngine` travels with it too: the engine that took the image, `"html2canvas"`, `"tabcapture"` or the name your own engine gives. It is in the request the widget sends; the server doesn't store it.
 - Captured **once** per submission and reused across retries.
+
+### The whole visible page
+
+With screenshots on, the comment form has a **Capture whole page** icon button, on the left of the Cancel and Send buttons. Turned on, the image shows everything visible in the browser window instead of the area around the annotation, with either engine; what lies further down the page is not included. The annotation's place in the image is kept, so dashboards still highlight it. The button starts turned off for each annotation.
+
+`html2canvas` scales the image down to 1200 pixels wide: raise [`maxWidth`](#engine-options) if small text must stay readable.
 
 ## Privacy masking
 

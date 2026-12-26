@@ -73,6 +73,7 @@ export const ko: Translations = {
   "popup.textareaAria": "피드백 내용",
   "popup.submitHintMac": "⌘+Enter로 보내기",
   "popup.submitHintOther": "Ctrl+Enter로 보내기",
+  "popup.wholePage": "전체 페이지 캡처",
   "popup.cancel": "취소",
   "popup.submit": "보내기",
 

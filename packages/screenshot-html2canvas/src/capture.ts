@@ -112,6 +112,7 @@ function roundPct(value: number): number {
  *
  * - Pads the rect by up to 60% of its own size (48px floor, 280/220px ceiling)
  *   so reviewers see the UI around the annotation, not just its pixels
+ * - With `wholeViewport`, captures all that the viewport shows instead
  * - Clamps the capture area to the document bounds (no blank margins)
  * - Excludes Siteping's own overlay elements via `ignoreElements`
  * - Honors devicePixelRatio for crisp captures, then downscales to `maxWidth`
@@ -121,6 +122,7 @@ function roundPct(value: number): number {
 export async function captureAnnotatedScreenshot(
   rect: ScreenshotContext["rect"],
   options?: Html2CanvasEngineOptions,
+  wholeViewport = false,
 ): Promise<ScreenshotResult | null> {
   const html2canvas = await loadHtml2Canvas();
   if (!html2canvas) return null;
@@ -137,20 +139,29 @@ export async function captureAnnotatedScreenshot(
   // never renders blank out-of-document margins.
   const docW = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
   const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-  const capX = Math.max(0, padded.x);
-  const capY = Math.max(0, padded.y);
-  const capW = Math.min(docW, padded.x + padded.width) - capX;
-  const capH = Math.min(docH, padded.y + padded.height) - capY;
+  const { scrollX, scrollY, innerWidth, innerHeight } = window;
+  const capX = Math.max(0, wholeViewport ? scrollX : padded.x);
+  const capY = Math.max(0, wholeViewport ? scrollY : padded.y);
+  const capW = Math.min(docW, wholeViewport ? scrollX + innerWidth : padded.x + padded.width) - capX;
+  const capH = Math.min(docH, wholeViewport ? scrollY + innerHeight : padded.y + padded.height) - capY;
   if (capW <= 0 || capH <= 0) return null;
 
   // Fractions are resolution-independent — computed once from CSS-px
   // geometry, they stay valid after the hi-DPI render and the downscale.
-  const region: ScreenshotRegion = {
-    xPct: roundPct((docX - capX) / capW),
-    yPct: roundPct((docY - capY) / capH),
-    wPct: roundPct(rect.width / capW),
-    hPct: roundPct(rect.height / capH),
-  };
+  // The viewport may show only a part of the rect, or none after a scroll.
+  const left = clamp(capX, docX, capX + capW);
+  const top = clamp(capY, docY, capY + capH);
+  const width = clamp(left, docX + rect.width, capX + capW) - left;
+  const height = clamp(top, docY + rect.height, capY + capH) - top;
+  const outOfView = wholeViewport && (width <= 0 || height <= 0);
+  const region: ScreenshotRegion | null = outOfView
+    ? null
+    : {
+        xPct: roundPct((left - capX) / capW),
+        yPct: roundPct((top - capY) / capH),
+        wPct: roundPct(width / capW),
+        hPct: roundPct(height / capH),
+      };
 
   try {
     const canvas = await html2canvas(document.body, {
