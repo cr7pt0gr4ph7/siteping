@@ -121,6 +121,7 @@ describe("launcher — showClosedMarkers over a real store and real markers", ()
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     instance?.destroy();
     instance = undefined;
     for (const el of document.querySelectorAll("siteping-widget, #siteping-markers")) el.remove();
@@ -189,6 +190,38 @@ describe("launcher — showClosedMarkers over a real store and real markers", ()
 
     await vi.waitFor(() => expect(shadow().querySelector(".sp-detail--visible")).not.toBeNull());
     expect(shadow().querySelector(".sp-detail")!.textContent).toContain("feedback b");
+    expect(pinIds()).toEqual([openId]);
+  });
+
+  it.each(["panel=0", "panel%3D0"])("a deep link with %s focuses the pin and leaves the panel closed", async (flag) => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const getFeedbacks = vi.spyOn(store, "getFeedbacks");
+    window.history.replaceState(null, "", `/?siteping=${openId},${flag}`);
+    start({ deepLink: true });
+
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect((scrolled.mock.contexts[0] as HTMLElement).dataset.feedbackId).toBe(openId);
+    await settled(getFeedbacks, 1);
+    expect(shadow().querySelector(".sp-panel--open")).toBeNull();
+  });
+
+  it("a deep link with panel=1 opens the detail view, like the id alone", async () => {
+    window.history.replaceState(null, "", `/?siteping=${openId},panel=1`);
+    start({ deepLink: true });
+
+    await vi.waitFor(() => expect(shadow().querySelector(".sp-detail--visible")).not.toBeNull());
+    expect(shadow().querySelector(".sp-detail")!.textContent).toContain("feedback a");
+  });
+
+  it("false scrolls to a closed feedback's element for a deep link with panel=0", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const getFeedbacks = vi.spyOn(store, "getFeedbacks");
+    window.history.replaceState(null, "", `/?siteping=${closedId},panel=0`);
+    start({ showClosedMarkers: false, deepLink: true });
+
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+    await settled(getFeedbacks, 2);
+    expect(shadow().querySelector(".sp-panel--open")).toBeNull();
     expect(pinIds()).toEqual([openId]);
   });
 

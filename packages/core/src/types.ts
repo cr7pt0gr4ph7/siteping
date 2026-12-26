@@ -66,7 +66,7 @@ export const CLIENT_ID_MAX_LENGTH = 191;
 
 /** Deep-link configuration — controls how a feedback id is read from the URL. */
 export interface SitepingDeepLinkOptions {
-  /** Query parameter name carrying the feedback id. Defaults to `"siteping"`. */
+  /** Query parameter name carrying the feedback id, and its optional `,panel=0` suffix. Defaults to `"siteping"`. */
   param?: string | undefined;
 }
 
@@ -374,6 +374,11 @@ export interface SitepingBaseConfig {
    * feedback's detail view, where its discussion thread is. A closed
    * feedback has no marker under `showClosedMarkers: false`: its link opens
    * the detail view alone, when the panel's list holds it.
+   *
+   * Append `,panel=0` to the ID (`?siteping=<id>,panel=0`) to scroll to the
+   * annotation and leave the panel closed. `,panel=1` opens it, like the ID
+   * alone. With `panel=0`, the link to a closed feedback without a marker
+   * scrolls to its highlighted element instead of opening its detail view.
    *
    * - `false` / `undefined` (default): no URL parsing. Existing behavior
    *   unchanged, no host URL inspection.
