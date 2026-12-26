@@ -36,7 +36,7 @@ import { StoreClient } from "./store-client.js";
 import { buildStyles } from "./styles/base.js";
 import { buildThemeColors, watchColorScheme } from "./styles/theme.js";
 import { Tooltip } from "./tooltip.js";
-import { trackKeyboardInset } from "./viewport.js";
+import { isCompactViewport, trackKeyboardInset } from "./viewport.js";
 
 /**
  * Singleton guard — prevents duplicate widgets from overlapping. Set while a
@@ -694,14 +694,19 @@ export function launch(config: SitepingConfig): SitepingInstance {
 
   /**
    * Focus the feedback of a `deepLink` or `fragmentLink` value: `<id>`, or
-   * `<id>,panel=0` to leave the panel closed. Call it once the page's markers
-   * are rendered. Failures are non-fatal: an unknown ID just leaves the page
-   * as the user found it.
+   * `<id>,panel=0` to leave the panel closed. A `deepLink` also takes
+   * `<id>,navigate=1`, which acts as "Go to annotation" does: the panel shows
+   * on desktop, but not on phones, where its sheet would cover the page. An
+   * explicit `panel` wins. Call it once the page's markers are rendered.
+   * Failures are non-fatal: an unknown ID just leaves the page as the user
+   * found it.
    */
-  const followLink = (link: string): void => {
-    const [focusId, panelFlag] = link.split(",panel=");
+  const followLink = (link: string, isDeepLink = false): void => {
+    const focusId = link.replace(/(,(panel|navigate)=[^,]*)+$/, "");
     if (!focusId) return;
-    const keepClosed = panelFlag === "0";
+    const flags = link.slice(focusId.length);
+    const navigate = isDeepLink && flags.includes(",navigate=1");
+    const keepClosed = flags.includes(",panel=") ? flags.includes(",panel=0") : navigate && isCompactViewport();
     const scope = getScope();
     const generation = markerGeneration;
     const wasOpen = panelInstance?.isCurrentlyOpen;
@@ -724,7 +729,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
       // marker to focus, but a link to it still opens its detail
       // view: look it up in the list the panel opens on (its All tab,
       // in its default scope), where `showFeedback` will find it.
-      // `panel=0` scrolls to its element instead.
+      // `panel=0` scrolls to its element instead, `navigate=1` in any case.
       const panelQuery =
         config.defaultPanelScope === "all" ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, url: scope.url };
       client
@@ -738,8 +743,8 @@ export function launch(config: SitepingConfig): SitepingInstance {
           // Only one that would have had a pin here with closed markers shown
           const withClosed: MarkerFilter = { ...markerFilter, closed: true };
           if (pageMarkers([linked], scope, withClosed).length === 0) return;
-          if (keepClosed) markers.revealHighlight(linked);
-          else openDetail();
+          if (keepClosed || navigate) markers.revealHighlight(linked);
+          if (!keepClosed) openDetail();
         })
         .catch((err) => log("link could not load the feedback:", err));
     }
@@ -784,7 +789,9 @@ export function launch(config: SitepingConfig): SitepingInstance {
       markers.render(pageMarkers(feedbacks, initialScope, markerFilter));
       // Apply deeplink focus once markers exist; the fragment names the more
       // specific target when the URL holds both links.
-      followLink(readFragmentLink() || readLink(window.location.search, deepLinkOpts));
+      const fragmentLink = readFragmentLink();
+      if (fragmentLink) followLink(fragmentLink);
+      else followLink(readLink(window.location.search, deepLinkOpts), true);
     })
     .catch((err) => {
       log("Failed to load initial markers:", err);
