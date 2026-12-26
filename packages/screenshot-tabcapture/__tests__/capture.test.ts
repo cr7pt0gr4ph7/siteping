@@ -46,6 +46,12 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { mediaDevices: { getDisplayMedia } });
   vi.stubGlobal("MediaStream", class {});
   vi.stubGlobal(
+    "MediaStreamTrack",
+    class {
+      getCaptureHandle() {}
+    },
+  );
+  vi.stubGlobal(
     "CaptureController",
     class {
       setFocusBehavior = setFocusBehavior;
@@ -73,6 +79,16 @@ describe("canCaptureTab", () => {
     vi.stubGlobal("navigator", { mediaDevices: {} });
     expect(canCaptureTab()).toBe(false);
     vi.stubGlobal("navigator", {});
+    expect(canCaptureTab()).toBe(false);
+  });
+
+  it("needs the Capture Handle API, the sign of a prompt that offers tabs", async () => {
+    vi.stubGlobal("MediaStreamTrack", class {});
+    expect(canCaptureTab()).toBe(false);
+    // Firefox and Safari go to the next engine without a prompt.
+    expect(await createTabCaptureEngine().onScreenshot(context)).toBeNull();
+    expect(getDisplayMedia).not.toHaveBeenCalled();
+    vi.stubGlobal("MediaStreamTrack", undefined);
     expect(canCaptureTab()).toBe(false);
   });
 

@@ -28,7 +28,7 @@ initSiteping({
 
 | Engine | The image | The client sees | Works in |
 |---|---|---|---|
-| `"tabcapture"` | the area around the annotation, exactly as displayed | the browser's own prompt to share the tab, on each feedback | desktop browsers, on HTTPS or `localhost` |
+| `"tabcapture"` | the area around the annotation, exactly as displayed | the browser's own prompt to share the tab, on each feedback | Chrome, Edge and Opera on a computer, on HTTPS or `localhost` |
 | `"html2canvas"` | the area around the annotation, rebuilt from the DOM ([limits](/docs/known-limitations#screenshots)) | nothing | every browser |
 
 The default is `{ engine: "html2canvas" }`. `screenshotEngine` does nothing without `enableScreenshot: true`. An unknown engine is skipped with a console warning.
@@ -98,7 +98,8 @@ With `tabcapture`:
 
 - The same area as with `html2canvas`, at the resolution of the screen, scaled down only when the image would exceed the 1.5 MB cap. What lies outside the window is missing from the image, and there is no image when the annotation itself was scrolled out of it.
 - The widget hides itself for the moment the picture is taken, and stops sharing right after.
-- The browser suggests the current tab, but the client may pick another tab, a window or a whole screen: not every browser offers tabs (Firefox lists only windows and screens). Another tab gives the same area of that tab. A window or a screen gives no image, since the annotation's place in it is unknown: the next engine is tried. List `html2canvas` after `tabcapture` to have an image in those browsers.
+- The browser suggests the current tab, but the client may pick another tab, a window or a whole screen. Another tab gives the same area of that tab. A window or a screen gives no image, since the annotation's place in it is unknown: the next engine is tried.
+- Browsers that don't offer the current tab, such as Firefox and Safari, show no prompt and go straight to the next engine. List `html2canvas` after `tabcapture` to have an image there.
 
 With both:
 

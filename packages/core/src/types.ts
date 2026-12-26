@@ -187,7 +187,8 @@ export interface Html2CanvasEngineOptions {
 export interface ScreenshotEngineOptions {
   /**
    * The area around the annotation as the visitor sees it. The browser asks
-   * them, on each feedback, to share the tab. Desktop browsers only. No options.
+   * them, on each feedback, to share the tab. Chrome, Edge and Opera on a
+   * computer only: elsewhere the next engine is used, without a prompt. No options.
    */
   tabcapture: Record<string, never>;
   /**

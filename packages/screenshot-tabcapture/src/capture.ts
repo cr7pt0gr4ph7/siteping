@@ -75,6 +75,7 @@ interface ImageCaptureLike {
 interface CaptureGlobals {
   CaptureController?: new () => CaptureControllerLike;
   ImageCapture?: new (track: MediaStreamTrack) => ImageCaptureLike;
+  MediaStreamTrack?: { prototype: object };
 }
 interface PolicyDocument {
   permissionsPolicy?: { allowsFeature?: (feature: string) => boolean };
@@ -82,12 +83,24 @@ interface PolicyDocument {
 }
 
 /**
+ * Whether the browser's prompt offers tabs, and this one first
+ * (`preferCurrentTab`). An unknown option is ignored silently and can't be
+ * detected, so the Capture Handle API stands in for it: the same browsers have
+ * both (Chrome, Edge, Opera). In the others the visitor could only share a
+ * window or a screen, which gives no image.
+ */
+function offersTabs(): boolean {
+  const { MediaStreamTrack } = globalThis as unknown as CaptureGlobals;
+  return MediaStreamTrack !== undefined && "getCaptureHandle" in MediaStreamTrack.prototype;
+}
+
+/**
  * Whether the browser can capture a tab here: `getDisplayMedia` exists (no
- * phone has it, nor does a page served over plain HTTP), the permissions
- * policy allows it, and the device isn't touch-only.
+ * phone has it, nor does a page served over plain HTTP) and offers tabs, the
+ * permissions policy allows it, and the device isn't touch-only.
  */
 export function canCaptureTab(): boolean {
-  if (typeof navigator.mediaDevices?.getDisplayMedia !== "function") return false;
+  if (typeof navigator.mediaDevices?.getDisplayMedia !== "function" || !offersTabs()) return false;
   const { permissionsPolicy, featurePolicy } = document as unknown as PolicyDocument;
   if ((permissionsPolicy ?? featurePolicy)?.allowsFeature?.("display-capture") === false) return false;
   if (typeof window.matchMedia !== "function") return true;
