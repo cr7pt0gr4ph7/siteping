@@ -1,6 +1,7 @@
 {
   "name": "@siteping/screenshot-tabcapture",
   "version": "0.0.0",
+  "private": true,
   "description": "Screenshot engine for the Siteping widget: a real capture of the tab the visitor shares, through the browser's own prompt",
   "type": "module",
   "sideEffects": false,
@@ -19,9 +20,6 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "files": [
-    "dist"
-  ],
   "scripts": {
     "build": "rm -rf dist && tsup && node ../../scripts/fix-dts.mjs dist",
     "check": "tsc --noEmit",
@@ -46,9 +44,6 @@
   },
   "bugs": {
     "url": "https://github.com/siteping/siteping/issues"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "engines": {
     "node": ">=22"

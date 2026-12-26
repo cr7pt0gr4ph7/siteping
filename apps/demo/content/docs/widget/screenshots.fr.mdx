@@ -48,33 +48,6 @@ Le moteur suivant est essayé quand un moteur n'est pas disponible, échoue, ne 
 
 `"tabcapture"` n'a pas d'options.
 
-### Les moteurs en packages
-
-Chaque moteur intégré est aussi un package à part. Le widget inclut les deux et n'en télécharge un que lorsqu'il en a besoin : les noms ci-dessus suffisent. Importez un moteur pour vous en servir dans [votre propre moteur](#votre-propre-moteur) :
-
-```ts
-import { createHtml2CanvasEngine } from "@siteping/screenshot-html2canvas";
-
-const html2canvas = createHtml2CanvasEngine({ maxWidth: 1600 });
-
-initSiteping({
-  endpoint: "/api/siteping",
-  projectName: "mon-projet",
-  enableScreenshot: true,
-  screenshotEngine: {
-    // Pas d'image sans l'accord de votre propre bannière.
-    onScreenshot: (context) => (hasConsent() ? html2canvas.onScreenshot(context) : null),
-  },
-});
-```
-
-| Package | Exporte |
-|---|---|
-| `@siteping/screenshot-tabcapture` | `createTabCaptureEngine()` |
-| `@siteping/screenshot-html2canvas` | `createHtml2CanvasEngine(options)`, avec les options ci-dessus |
-
-Installez les packages que vous importez.
-
 ### Votre propre moteur
 
 Passez un objet avec une fonction `onScreenshot` pour prendre l'image vous-même, ici avec une bibliothèque de rendu :

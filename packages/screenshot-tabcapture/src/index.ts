@@ -1,8 +1,6 @@
 import type { CustomScreenshotEngine } from "@siteping/core";
 import { canCaptureTab, captureTab } from "./capture.js";
 
-export type { CustomScreenshotEngine, ScreenshotContext, ScreenshotRegion, ScreenshotResult } from "@siteping/core";
-
 /**
  * A screenshot engine for the widget's `screenshotEngine` that captures the
  * tab the visitor shares in the browser's own prompt. It leaves its place to

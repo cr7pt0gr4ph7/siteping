@@ -9,7 +9,5 @@
   "packages/adapter-drizzle": "0.2.4",
   "packages/server": "0.2.5",
   "packages/screenshot-storage": "0.2.3",
-  "packages/integration-issues": "0.2.1",
-  "packages/screenshot-tabcapture": "0.0.0",
-  "packages/screenshot-html2canvas": "0.0.0"
+  "packages/integration-issues": "0.2.1"
 }

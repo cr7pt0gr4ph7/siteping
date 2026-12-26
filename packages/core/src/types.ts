@@ -182,19 +182,17 @@ export interface Html2CanvasEngineOptions {
 
 /**
  * The built-in screenshot engines, with the options each takes. The widget
- * loads one on first use. Each is also published as a package of its own.
+ * loads one on first use.
  */
 export interface ScreenshotEngineOptions {
   /**
    * The area around the annotation as the visitor sees it. The browser asks
    * them, on each feedback, to share the tab. Desktop browsers only. No options.
-   * `@siteping/screenshot-tabcapture`.
    */
   tabcapture: Record<string, never>;
   /**
    * The area around the annotation, rebuilt from the DOM by html2canvas-pro. No
    * prompt, in every browser, but some content can't be redrawn.
-   * `@siteping/screenshot-html2canvas`.
    */
   html2canvas: Html2CanvasEngineOptions;
 }
