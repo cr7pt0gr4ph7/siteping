@@ -1,6 +1,6 @@
 ---
 title: Captures d'écran
-description: Joindre une image de la zone annotée à chaque feedback — avec masquage des données sensibles et métadonnées de région.
+description: Joindre une image à chaque feedback, rendue à partir de la page ou prise par votre propre moteur — avec masquage des données sensibles et métadonnées de région.
 ---
 
 Avec `enableScreenshot: true`, le widget joint une image de la zone autour de chaque annotation au moment où le client clique sur Envoyer. Votre vue de tri montre alors exactement ce qu'il voyait — y compris les états transitoires (menu déroulant ouvert, styles de survol) qu'une visite ultérieure ne pourrait pas reproduire.
@@ -15,7 +15,7 @@ initSiteping({
 
 ## Moteurs de capture
 
-`screenshotEngine` est ce qui prend l'image : un moteur désigné par son nom, avec des [options](#options-des-moteurs) facultatives, ou une liste dans l'ordre d'essai. Il n'y a qu'un moteur pour l'instant :
+`screenshotEngine` est ce qui prend l'image : le moteur intégré, désigné par son nom avec des [options](#options-des-moteurs) facultatives, ou [votre propre moteur](#votre-propre-moteur). Passez-en un seul, ou une liste dans l'ordre d'essai :
 
 ```ts
 initSiteping({
@@ -43,18 +43,54 @@ Le moteur suivant est essayé quand un moteur n'est pas disponible, échoue ou n
 | `"html2canvas"` | `quality` | `0.85` | Qualité JPEG, de 0 à 1 |
 | `"html2canvas"` | `maxWidth` | `1200` | Une image plus large est réduite à ce nombre de pixels |
 
+### Votre propre moteur
+
+Passez un objet avec une fonction `onScreenshot` pour prendre l'image vous-même, ici avec une bibliothèque de rendu :
+
+```ts
+import { toJpeg } from "html-to-image";
+
+initSiteping({
+  endpoint: "/api/siteping",
+  projectName: "mon-projet",
+  enableScreenshot: true,
+  screenshotEngine: [
+    {
+      onScreenshot: async ({ ignoreElement }) => ({
+        dataUrl: await toJpeg(document.body, { quality: 0.8, filter: (node) => !ignoreElement(node) }),
+      }),
+    },
+    { engine: "html2canvas" },
+  ],
+});
+```
+
+Elle reçoit :
+
+- `rect` : la zone annotée (`x`, `y`, `width`, `height`), en pixels CSS depuis le coin supérieur gauche de la fenêtre d'affichage.
+- `ignoreElement(node)` : `true` pour le widget lui-même et pour les [éléments masqués](#masquer-les-données-sensibles). **C'est à votre moteur de les exclure** : le widget ne peut pas vérifier l'image.
+
+Elle renvoie, directement ou par une promesse :
+
+- `dataUrl` : une URL `data:` en base64 d'une image JPEG, PNG ou WebP, de 1 500 000 caractères au plus. Pour toute autre valeur, le moteur suivant est essayé, avec un avertissement dans la console.
+- `region`, facultatif : la place de la zone annotée dans l'image, en fractions `xPct`, `yPct`, `wPct` et `hPct` de 0 à 1. Sans elle, les dashboards affichent l'image sans rectangle.
+
+Renvoyez `null` pour passer au moteur suivant ; une erreur a le même effet. Le feedback attend votre fonction, sans limite de temps : assurez-vous qu'elle se termine toujours. En première position, elle s'exécute dans le clic sur Envoyer, et peut donc ouvrir une demande du navigateur qui en exige un.
+
+Avec `useSiteping`, c'est la fonction du dernier rendu qui est utilisée.
+
 ## Ce qui est capturé
 
 Avec `html2canvas` :
 
 - Le rectangle dessiné **plus une marge de contexte généreuse** (jusqu'à ~280 px horizontalement, ~220 px verticalement), pour que la capture soit lisible et pas réduite à un timbre-poste.
 - Rendu au ratio de pixels de l'appareil, encodé en JPEG (qualité 0,85), réduit au-delà de 1200 pixels de large en sortie — sur un écran 2×, cela correspond à environ 600 pixels CSS de largeur de page.
-- Une `screenshotRegion` — la position de l'annotation dans l'image, exprimée en fractions — voyage avec elle, pour que les dashboards puissent redessiner le rectangle par-dessus la capture.
+- Une `screenshotRegion` — la position de l'annotation dans l'image, exprimée en fractions — voyage avec elle, pour que les dashboards puissent redessiner le rectangle par-dessus la capture. Un moteur personnalisé peut ne pas en donner.
 - Capturée **une seule fois** par envoi, et réutilisée à chaque réessai.
 
 ## Masquer les données sensibles
 
-Ajoutez `data-siteping-ignore="true"` à tout élément qui ne doit jamais apparaître dans une capture. L'élément et tous ses descendants sont exclus de l'image :
+Ajoutez `data-siteping-ignore="true"` à tout élément qui ne doit jamais apparaître dans une capture. L'élément et tous ses descendants sont exclus de l'image par le moteur intégré :
 
 ```html
 <div data-siteping-ignore="true">

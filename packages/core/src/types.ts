@@ -199,6 +199,47 @@ export type BuiltInScreenshotEngine<Name extends ScreenshotEngineName = Screensh
   [N in Name]: { readonly engine: N; readonly options?: ScreenshotEngineOptions[N] | undefined };
 }[Name];
 
+/** What a {@link CustomScreenshotEngine} is given to take its image. */
+export interface ScreenshotContext {
+  /** The annotated area, in CSS pixels from the top left corner of the viewport. */
+  readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  /**
+   * True for what the image must not show: the widget itself, and the elements
+   * masked with `data-siteping-ignore="true"`, descendants included. Takes any
+   * DOM node, so it fits the filter option of DOM rendering libraries. The
+   * widget can't check the image: leaving these elements out is up to the
+   * engine.
+   */
+  readonly ignoreElement: (node: object) => boolean;
+}
+
+/** The image taken by a {@link CustomScreenshotEngine}. */
+export interface ScreenshotResult {
+  /** `data:image/jpeg;base64,…` (or `png`, `webp`), at most 1,500,000 characters. */
+  dataUrl: string;
+  /** Where the annotated area sits in the image. Leave it out when unknown. */
+  region?: ScreenshotRegion | null | undefined;
+}
+
+/** A screenshot engine of your own, for `screenshotEngine`. */
+export interface CustomScreenshotEngine {
+  /**
+   * Called when the visitor clicks Send; the feedback waits for it, so it must
+   * always settle. Resolve `null`, or reject, to leave the image to the next
+   * engine. An image the server would refuse (format, length) counts as a
+   * failure too.
+   *
+   * As the first engine it is called right within the click, so it may open a
+   * browser prompt that needs one.
+   */
+  onScreenshot: (
+    context: ScreenshotContext,
+  ) => ScreenshotResult | null | undefined | Promise<ScreenshotResult | null | undefined>;
+}
+
+/** What `screenshotEngine` takes: a built-in engine, or your own. */
+export type ScreenshotEngine = BuiltInScreenshotEngine | CustomScreenshotEngine;
+
 /**
  * Options shared by both widget modes (HTTP and direct store).
  *
@@ -302,19 +343,24 @@ export interface SitepingBaseConfig {
    *
    * **Masking sensitive elements:** add `data-siteping-ignore="true"` to any
    * element you do NOT want captured (password fields, credit-card forms,
-   * API tokens shown in the UI, etc.). The capture predicate skips matching
-   * elements *and their descendants*. Do this BEFORE turning on screenshots
+   * API tokens shown in the UI, etc.). The built-in engine leaves matching
+   * elements *and their descendants* out; a custom one has to (see
+   * `ScreenshotContext.ignoreElement`). Do this BEFORE turning on screenshots
    * in production — once a feedback is saved, the screenshot is in your DB
    * (or object storage) regardless of what was on the page.
    */
   enableScreenshot?: boolean | undefined;
   /**
    * What takes the screenshot when `enableScreenshot` is on: the built-in
-   * engine ({@link BuiltInScreenshotEngine}), or a list of
-   * them in the order they are tried. Defaults to `{ engine: "html2canvas" }`.
+   * engine ({@link BuiltInScreenshotEngine}) or your own
+   * ({@link CustomScreenshotEngine}), or a list of them in the order they are
+   * tried. Defaults to `{ engine: "html2canvas" }`.
    *
    * ```ts
-   * screenshotEngine: { engine: "html2canvas", options: { maxWidth: 1600 } }
+   * screenshotEngine: [
+   *   { onScreenshot: async ({ rect }) => myRenderer(rect) },
+   *   { engine: "html2canvas", options: { maxWidth: 1600 } },
+   * ]
    * ```
    *
    * The next engine is tried when one fails or gives nothing. When every engine
@@ -324,7 +370,7 @@ export interface SitepingBaseConfig {
    * for html2canvas-pro, which ships as a regular dependency of
    * `@siteping/widget`; you don't need to install anything extra).
    */
-  screenshotEngine?: BuiltInScreenshotEngine | readonly BuiltInScreenshotEngine[] | undefined;
+  screenshotEngine?: ScreenshotEngine | readonly ScreenshotEngine[] | undefined;
   /**
    * Enable right-click (`contextmenu`) to instantly open the comment composer
    * at the cursor location. When enabled, a document-level listener intercepts
@@ -1271,7 +1317,7 @@ export interface FeedbackPayload {
   /** Client-generated UUID for deduplication */
   clientId: string;
   /**
-   * Base64 JPEG `data:` URL of the annotated area. Captured by the widget
+   * Base64 image `data:` URL of the annotated area. Captured by the widget
    * when `enableScreenshot: true` is set in `SitepingConfig`. Null when
    * disabled or when capture failed silently.
    */

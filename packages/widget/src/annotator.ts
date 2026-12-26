@@ -1,9 +1,10 @@
 import {
   type AnnotationPayload,
-  type BuiltInScreenshotEngine,
   type FeedbackType,
   newClientId,
+  type ScreenshotEngine,
   type ScreenshotRegion,
+  type ScreenshotResult,
 } from "@siteping/core";
 import { EASE_OUT, INSTANT_ANNOTATION_SIZE, Z_INDEX_MAX } from "./constants.js";
 import { deepElementFromPoint, findAnchorElement, generateAnchor, rectToPercentages } from "./dom/anchor.js";
@@ -14,7 +15,6 @@ import { isolateFromHost, registerEscapeLayer } from "./host-isolation.js";
 import type { TFunction } from "./i18n/index.js";
 import { Popup } from "./popup.js";
 import { NO_VIEWPORT_INSETS, type ViewportInsets } from "./popup-placement.js";
-import type { AnnotatedScreenshot } from "./screenshot.js";
 import { resolveScreenshotEngines, takeScreenshot } from "./screenshot-engines.js";
 import { SYSTEM_FONT, type ThemeColors } from "./styles/theme.js";
 import { canHover, isCoarsePointer, prefersReducedMotion } from "./viewport.js";
@@ -70,14 +70,15 @@ export interface AnnotationComplete {
    */
   clientId: string;
   /**
-   * Base64 JPEG `data:` URL, or null when screenshots are disabled or every
+   * Base64 image `data:` URL, or null when screenshots are disabled or every
    * engine failed.
    */
   screenshotDataUrl?: string | null | undefined;
   /**
    * Where the drawn rect sits within the captured screenshot, as fractions
    * of the image dimensions — see `ScreenshotRegion`. Null whenever
-   * `screenshotDataUrl` is null.
+   * `screenshotDataUrl` is null, and for an image where the rect's
+   * place is unknown.
    */
   screenshotRegion?: ScreenshotRegion | null | undefined;
 }
@@ -95,7 +96,7 @@ export interface AnnotationComplete {
 interface PopupSession {
   readonly clientId: string;
   /** Captured on the first attempt (`undefined` until then) and reused on every retry. */
-  screenshot?: AnnotatedScreenshot | null;
+  screenshot?: ScreenshotResult | null;
 }
 
 function newPopupSession(): PopupSession {
@@ -160,7 +161,7 @@ export class Annotator {
     private readonly t: TFunction,
     enableScreenshot: boolean = false,
     private readonly getFallbackTarget?: () => HTMLElement | null,
-    screenshotEngine?: BuiltInScreenshotEngine | readonly BuiltInScreenshotEngine[],
+    screenshotEngine?: ScreenshotEngine | readonly ScreenshotEngine[],
   ) {
     this.popup = new Popup(colors, t);
     this.screenshotEngines = resolveScreenshotEngines(enableScreenshot, screenshotEngine);
@@ -829,6 +830,9 @@ export class Annotator {
     // Screenshot capture is the slow part. Capture once and reuse the
     // cached data URL + region on every retry — re-rendering the page after
     // each failed submit would punish the user for a network blip.
+    //
+    // Nothing is awaited before this: a custom engine may open a browser
+    // prompt that needs the click on Send this runs from.
     if (session.screenshot === undefined) {
       // The rect is in viewport coordinates of the selection moment — follow
       // any scroll since (revealSelection) so the capture frames the same content.

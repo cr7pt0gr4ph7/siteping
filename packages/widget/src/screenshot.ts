@@ -18,7 +18,7 @@
  * submitted, just without an image.
  */
 
-import type { Html2CanvasEngineOptions, ScreenshotRegion } from "@siteping/core";
+import type { Html2CanvasEngineOptions, ScreenshotContext, ScreenshotRegion, ScreenshotResult } from "@siteping/core";
 
 type Html2CanvasFn = (element: HTMLElement, options?: Html2CanvasOptions) => Promise<HTMLCanvasElement>;
 
@@ -67,14 +67,6 @@ async function loadHtml2Canvas(): Promise<Html2CanvasFn | null> {
   }
 }
 
-/** Result of a contextual capture: the JPEG plus where the drawn rect sits in it. */
-export interface AnnotatedScreenshot {
-  /** Base64 JPEG `data:` URL of the padded capture area. */
-  dataUrl: string;
-  /** The drawn rect's position within the image, as fractions of its dimensions. */
-  region: ScreenshotRegion;
-}
-
 /**
  * Runs inside html2canvas-pro's cloned document before it is rendered.
  *
@@ -121,9 +113,9 @@ function roundPct(value: number): number {
  * - JPEG at `quality` (0.85 = ~50–150 KB for a typical annotated area)
  */
 export async function captureAnnotatedScreenshot(
-  rect: DOMRect,
+  rect: ScreenshotContext["rect"],
   options?: Html2CanvasEngineOptions,
-): Promise<AnnotatedScreenshot | null> {
+): Promise<ScreenshotResult | null> {
   const html2canvas = await loadHtml2Canvas();
   if (!html2canvas) return null;
 

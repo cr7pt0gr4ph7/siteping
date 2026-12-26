@@ -56,6 +56,10 @@ export type CommentResponse = Prettify<Serialized<Omit<CommentRecord, "clientId"
     permissions?: CommentPermissions | undefined;
 }>;
 
+export interface CustomScreenshotEngine {
+    onScreenshot: (context: ScreenshotContext) => Promise<ScreenshotResult | null | undefined> | ScreenshotResult | null | undefined;
+}
+
 export interface DiagnosticsCaptureOptions {
     console?: boolean | undefined;
     maxConsoleEntries?: number | undefined;
@@ -118,6 +122,18 @@ export interface RectData {
     yPct: number;
 }
 
+export interface ScreenshotContext {
+    readonly ignoreElement: (node: object) => boolean;
+    readonly rect: {
+        readonly height: number;
+        readonly width: number;
+        readonly x: number;
+        readonly y: number;
+    };
+}
+
+export type ScreenshotEngine = BuiltInScreenshotEngine | CustomScreenshotEngine;
+
 export type ScreenshotEngineName = keyof ScreenshotEngineOptions;
 
 export interface ScreenshotEngineOptions {
@@ -129,6 +145,11 @@ export interface ScreenshotRegion {
     wPct: number;
     xPct: number;
     yPct: number;
+}
+
+export interface ScreenshotResult {
+    dataUrl: string;
+    region?: ScreenshotRegion | null | undefined;
 }
 
 export type SitepingClientError = SitepingAuthError | SitepingError<"SERVER" | "TIMEOUT"> | SitepingNetworkError | SitepingValidationError;
@@ -649,7 +670,7 @@ interface SitepingBaseConfig {
     projectName: string;
     readOnly?: boolean | undefined;
     scopeAnnotationsByUrl?: boolean | undefined;
-    screenshotEngine?: BuiltInScreenshotEngine | readonly BuiltInScreenshotEngine[] | undefined;
+    screenshotEngine?: ScreenshotEngine | readonly ScreenshotEngine[] | undefined;
     showAnnotationsToggle?: boolean | undefined;
     showClosedMarkers?: boolean | undefined;
     theme?: SitepingTheme | undefined;

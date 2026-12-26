@@ -75,7 +75,14 @@ describe("SitepingConfig discriminated union", () => {
     const configs: SitepingConfig[] = [
       { projectName: "p", store, screenshotEngine: { engine: "html2canvas" } },
       { projectName: "p", store, screenshotEngine: { engine: "html2canvas", options: { maxWidth: 1600 } } },
-      { projectName: "p", store, screenshotEngine: [{ engine: "html2canvas", options: { quality: 0.7 } }] },
+      {
+        projectName: "p",
+        store,
+        screenshotEngine: [
+          { onScreenshot: async ({ rect }) => (rect.width > 0 ? { dataUrl: "data:image/png;base64,AA" } : null) },
+          { engine: "html2canvas", options: { quality: 0.7 } },
+        ],
+      },
     ];
     void configs;
 
