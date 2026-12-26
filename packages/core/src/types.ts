@@ -66,7 +66,7 @@ export const CLIENT_ID_MAX_LENGTH = 191;
 
 /** Link configuration of `deepLink` and `fragmentLink`: how a feedback id is read from the URL. */
 export interface SitepingDeepLinkOptions {
-  /** Name of the query or fragment parameter carrying the feedback id, and its optional `,panel=0` suffix. Defaults to `"siteping"`. */
+  /** Name of the query or fragment parameter carrying the feedback id, and its optional suffixes. Defaults to `"siteping"`. */
   param?: string | undefined;
 }
 
@@ -355,6 +355,10 @@ export interface SitepingBaseConfig {
    * Append `,panel=0` to the ID (`?siteping=<id>,panel=0`) to scroll to the
    * annotation and leave the panel closed. `,panel=1` opens it, like the ID
    * alone.
+   *
+   * Append `,navigate=1` to act as the panel's "Go to annotation" does: scroll
+   * to the annotation, with the panel open on desktop and hidden on phones,
+   * where it would cover the page. An explicit `panel` suffix decides over it.
    *
    * - `false` / `undefined` (default): no URL parsing. Existing behavior
    *   unchanged, no host URL inspection.
