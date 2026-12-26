@@ -319,6 +319,7 @@ describe("createHtml2CanvasEngine", () => {
   const context = {
     rect: new DOMRect(500, 500, 100, 100),
     ignoreElement: () => false,
+    isWidgetElement: () => false,
   };
 
   it("renders the annotated area", async () => {

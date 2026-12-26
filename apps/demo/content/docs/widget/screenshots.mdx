@@ -95,6 +95,7 @@ It receives:
 
 - `rect`: the annotated area (`x`, `y`, `width`, `height`), in CSS pixels from the top left corner of the viewport.
 - `ignoreElement(node)`: `true` for the widget itself and for [masked elements](#privacy-masking). **Leaving them out is up to your engine**: the widget can't check the image.
+- `isWidgetElement(node)`: `true` for the widget only, for an engine that treats the widget and masked elements differently.
 
 It returns, directly or through a promise:
 

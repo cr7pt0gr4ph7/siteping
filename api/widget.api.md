@@ -124,6 +124,7 @@ export interface RectData {
 
 export interface ScreenshotContext {
     readonly ignoreElement: (node: object) => boolean;
+    readonly isWidgetElement: (node: object) => boolean;
     readonly rect: {
         readonly height: number;
         readonly width: number;

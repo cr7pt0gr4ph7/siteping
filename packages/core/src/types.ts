@@ -212,6 +212,12 @@ export interface ScreenshotContext {
    * engine.
    */
   readonly ignoreElement: (node: object) => boolean;
+  /**
+   * True for the widget's own elements only, not for what the page masks. For
+   * an engine that treats the two differently, such as one that hides the
+   * widget for the time of the picture.
+   */
+  readonly isWidgetElement: (node: object) => boolean;
 }
 
 /** The image taken by a {@link CustomScreenshotEngine}. */

@@ -49,6 +49,8 @@ async function createEngine<Name extends ScreenshotEngineName>({
   return (await LOADERS[engine]())(options);
 }
 
+const isWidgetElement = (node: object): boolean => isWidgetSurface(node as Node);
+
 /**
  * What an engine leaves out of its image. No `instanceof`: a node of a
  * same-origin frame belongs to that frame's own `Node` and `Element`.
@@ -56,12 +58,12 @@ async function createEngine<Name extends ScreenshotEngineName>({
 function ignoreElement(node: object): boolean {
   const { nodeType, parentElement } = node as Node;
   const element = nodeType === 1 ? (node as Element) : parentElement;
-  return Boolean(element?.closest('siteping-widget, [data-siteping-ignore="true"]')) || isWidgetSurface(node as Node);
+  return Boolean(element?.closest('siteping-widget, [data-siteping-ignore="true"]')) || isWidgetElement(node);
 }
 
 async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<ScreenshotResult | null> {
   const engine = isCustomEngine(resolved) ? resolved : await createEngine(resolved);
-  const result = await engine.onScreenshot({ rect, ignoreElement });
+  const result = await engine.onScreenshot({ rect, ignoreElement, isWidgetElement });
   if (!result) return null;
   const { checkScreenshotResult } = await import("./screenshot-result.js");
   return checkScreenshotResult(result);

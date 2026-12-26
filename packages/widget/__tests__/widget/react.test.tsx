@@ -378,7 +378,7 @@ describe("useSiteping", () => {
     expect(builtIn).toEqual({ engine: "html2canvas" });
     expect(malformed).toBeNull(); // left for the widget to warn about
 
-    const context = { rect: new DOMRect(1, 2, 3, 4), ignoreElement: () => false };
+    const context = { rect: new DOMRect(1, 2, 3, 4), ignoreElement: () => false, isWidgetElement: () => false };
     rerender(<Probe config={config([{ engine: "html2canvas" }, { onScreenshot: second }])} />);
     expect(await custom.onScreenshot(context)).toEqual({ dataUrl: "data:image/png;base64,AA" });
     expect(second).toHaveBeenCalledExactlyOnceWith(context);

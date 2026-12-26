@@ -15,7 +15,7 @@ const { resolveScreenshotEngines, takeScreenshot } = await import("../../src/scr
 const HTML2CANVAS = { engine: "html2canvas" } as const;
 const RENDERED = { dataUrl: "data:image/jpeg;base64,DOM", region: { xPct: 0, yPct: 0, wPct: 1, hPct: 1 } };
 const rect = new DOMRect(10, 20, 30, 40);
-const context = { rect, ignoreElement: expect.any(Function) };
+const context = { rect, ignoreElement: expect.any(Function), isWidgetElement: expect.any(Function) };
 
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -127,8 +127,10 @@ describe("a custom engine", () => {
     const inFrame = frame.contentDocument?.body as HTMLElement;
     inFrame.innerHTML = '<div data-siteping-ignore="true"><b>secret</b></div><p>text</p>';
     let ignore: (node: object) => boolean = () => false;
-    await run(({ ignoreElement }) => {
+    let isWidget = ignore;
+    await run(({ ignoreElement, isWidgetElement }) => {
       ignore = ignoreElement;
+      isWidget = isWidgetElement;
       return null;
     });
     const find = (selector: string) => document.querySelector(selector) as Element;
@@ -141,6 +143,7 @@ describe("a custom engine", () => {
     // A same-origin frame has its own Node and Element.
     expect(ignore(inFrame.querySelector("b")?.firstChild as Node)).toBe(true);
     expect(ignore(inFrame.querySelector("p") as Element)).toBe(false);
+    expect([overlay, find("div"), document].map(isWidget)).toEqual([true, false, false]);
     document.body.innerHTML = "";
   });
 

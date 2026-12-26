@@ -95,6 +95,7 @@ Elle reçoit :
 
 - `rect` : la zone annotée (`x`, `y`, `width`, `height`), en pixels CSS depuis le coin supérieur gauche de la fenêtre d'affichage.
 - `ignoreElement(node)` : `true` pour le widget lui-même et pour les [éléments masqués](#masquer-les-données-sensibles). **C'est à votre moteur de les exclure** : le widget ne peut pas vérifier l'image.
+- `isWidgetElement(node)` : `true` pour le widget seulement, pour un moteur qui traite différemment le widget et les éléments masqués.
 
 Elle renvoie, directement ou par une promesse :
 
