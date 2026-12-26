@@ -156,6 +156,14 @@ function readLink(params: string, { enabled, param }: NormalisedDeepLink): strin
   return (enabled && new URLSearchParams(params).get(param)) || "";
 }
 
+/** The query string or fragment `params` without `param`. Leaves the others as written. */
+function withoutLink(params: string, param: string): string {
+  return params
+    .split("&")
+    .filter((part) => part && !new URLSearchParams(part).has(param))
+    .join("&");
+}
+
 /**
  * Main widget launcher — orchestrates all UI components.
  *
@@ -691,6 +699,21 @@ export function launch(config: SitepingConfig): SitepingInstance {
   const fragmentLinkOpts = normaliseDeepLinkOptions(config.fragmentLink);
   const readFragmentLink = (): string => readLink(window.location.hash.slice(1), fragmentLinkOpts);
 
+  // The last fragment link followed, and whether it was then dropped from the URL
+  let lastFragmentLink = readFragmentLink();
+  let dropped = false;
+  /**
+   * Take a followed `link` out of the URL's fragment, in place: the history
+   * keeps its entries, and its state, which routers store their own data in.
+   */
+  const dropFragmentLink = (link: string): void => {
+    if (link !== readFragmentLink()) return;
+    dropped = true;
+    const url = new URL(window.location.href);
+    url.hash = withoutLink(url.hash.slice(1), fragmentLinkOpts.param);
+    window.history.replaceState(window.history.state, "", url);
+  };
+
   /**
    * Focus the feedback of a `deepLink` or `fragmentLink` value: `<id>`, or
    * `<id>,panel=0` to leave the panel closed. `<id>,navigate=1` acts as "Go
@@ -724,6 +747,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
     const showPanel = () => {
       if (!keepClosed) openDetail();
       else if (hidePanel) panelInstance?.close();
+      dropFragmentLink(link);
     };
     if (matched) {
       showPanel();
@@ -756,13 +780,16 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // Unlike the query string, a fragment also changes without a page load: a
   // click on `#siteping=<id>`, or a client-side route change to
   // `/page#siteping=<id>`. Followed when it names another feedback, or when
-  // the page changed under it, once the page's markers are in.
-  let lastFragmentLink = readFragmentLink();
-  const followFragment = async (pageChanged: boolean): Promise<void> => {
+  // the page changed under it, once the page's markers are in. A dropped link
+  // can be followed again, unless `replaced` puts it back: a router rewriting
+  // the URL it remembers (Next.js on a refresh) isn't a visitor's navigation.
+  const followFragment = async (pageChanged: boolean, replaced = false): Promise<void> => {
     const link = readFragmentLink();
-    const isNew = pageChanged || link !== lastFragmentLink;
+    if (!link && dropped) return;
+    const isNew = pageChanged || link !== lastFragmentLink || (dropped && !replaced);
     lastFragmentLink = link;
     if (!link || !isNew) return;
+    dropped = false;
     // A load can be superseded while it runs: wait for the latest one
     let load: Promise<unknown> | undefined;
     while (load !== markersLoad) {
@@ -870,13 +897,13 @@ export function launch(config: SitepingConfig): SitepingInstance {
   if (config.watchNavigation !== false && typeof window !== "undefined" && typeof history !== "undefined") {
     const scopeKey = (s: PageScope): string => `${s.url}\n${s.urlPattern ?? ""}`;
     let lastScopeKey = scopeKey(initialScope);
-    const onLocationChange = (): void => {
+    const onLocationChange = (change?: Event | "replace"): void => {
       if (destroyed) return;
       const key = scopeKey(getScope());
       // Same scope (e.g. query-only or hash-only nav under the default pathname
       // scope) — nothing to re-fetch. Guards against pushState storms too.
       if (key === lastScopeKey) {
-        void followFragment(false);
+        void followFragment(false, change === "replace");
         return;
       }
       const prevKey = lastScopeKey;
@@ -902,7 +929,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
     };
     const patchedReplaceState: typeof history.replaceState = function (this: History, ...args) {
       originalReplaceState.apply(this, args);
-      onLocationChange();
+      onLocationChange("replace");
     };
     history.pushState = patchedPushState;
     history.replaceState = patchedReplaceState;

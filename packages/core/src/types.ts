@@ -381,6 +381,11 @@ export interface SitepingBaseConfig {
    * reload it. Independent of `deepLink`: enable either or both. When the URL
    * holds both links at load, the fragment's wins.
    *
+   * Once the annotation is shown, the parameter is removed from the URL, the
+   * rest of the fragment kept. The history entry is replaced, so back and
+   * forward still work, but returning to it doesn't focus the feedback again.
+   * A link that matches no feedback stays.
+   *
    * - `false` / `undefined` (default): the fragment is not read.
    * - `true`: enabled with default parameter name `siteping`.
    * - object: enabled with a custom parameter name.
