@@ -35,6 +35,7 @@ export function createSitepingSqliteTables(names: SitepingTableNames = DEFAULT_S
       urlPattern: text("url_pattern"),
       screenshotUrl: text("screenshot_url"),
       screenshotRegion: text("screenshot_region", { mode: "json" }).$type<ScreenshotRegion>(),
+      screenshotEngine: text("screenshot_engine"),
       diagnostics: text("diagnostics", { mode: "json" }).$type<DiagnosticsSnapshot>(),
       viewport: text("viewport").notNull(),
       userAgent: text("user_agent").notNull(),

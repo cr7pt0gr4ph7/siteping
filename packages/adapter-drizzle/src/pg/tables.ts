@@ -80,6 +80,7 @@ export function createSitepingPgTables(names: SitepingTableNames = DEFAULT_SITEP
       urlPattern: text("url_pattern"),
       screenshotUrl: text("screenshot_url"),
       screenshotRegion: jsonb("screenshot_region").$type<ScreenshotRegion>(),
+      screenshotEngine: text("screenshot_engine"),
       diagnostics: jsonb("diagnostics").$type<DiagnosticsSnapshot>(),
       viewport: text("viewport").notNull(),
       userAgent: text("user_agent").notNull(),
