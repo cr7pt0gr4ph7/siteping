@@ -17,7 +17,7 @@ Pour relire ce qu'affiche une frame, chargez aussi le widget dans la page encadr
 
 ## Captures d'écran
 
-Avec [`enableScreenshot`](/fr/docs/widget/screenshots), l'image est reconstruite à partir du DOM et des styles calculés par [html2canvas-pro](https://github.com/yorickshan/html2canvas-pro), pas prise à l'écran. Ce qu'il ne sait pas redessiner manque ou est approximé :
+Avec [`enableScreenshot`](/fr/docs/widget/screenshots) et son [moteur](/fr/docs/widget/screenshots#moteurs-de-capture) par défaut, `html2canvas`, l'image est reconstruite à partir du DOM et des styles calculés par [html2canvas-pro](https://github.com/yorickshan/html2canvas-pro), pas prise à l'écran. Ce qu'il ne sait pas redessiner manque ou est approximé :
 
 - **Les images d'une autre origine** ne sont dessinées que si leur serveur envoie des en-têtes CORS (`Access-Control-Allow-Origin`) ; sinon elles sont absentes de l'image. Les images de même origine et les images `data:` sont dessinées.
 - **Les iframes d'une autre origine** ressortent vides ([voir plus haut](#iframes)).

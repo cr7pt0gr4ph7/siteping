@@ -172,6 +172,33 @@ export type SitepingHeadersOption =
   | Record<string, string>
   | (() => Record<string, string> | Promise<Record<string, string>>);
 
+/** Options of the `"html2canvas"` screenshot engine. */
+export interface Html2CanvasEngineOptions {
+  /** JPEG quality 0..1 (default 0.85). */
+  quality?: number | undefined;
+  /** Max output width in image pixels (default 1200). Wider canvases are downscaled. */
+  maxWidth?: number | undefined;
+}
+
+/**
+ * The built-in screenshot engine, with its options. The widget loads it on
+ * first use.
+ */
+export interface ScreenshotEngineOptions {
+  /**
+   * The area around the annotation, rebuilt from the DOM by html2canvas-pro. No
+   * prompt, in every browser, but some content can't be redrawn.
+   */
+  html2canvas: Html2CanvasEngineOptions;
+}
+
+export type ScreenshotEngineName = keyof ScreenshotEngineOptions;
+
+/** A built-in screenshot engine, with the options that its name allows. */
+export type BuiltInScreenshotEngine<Name extends ScreenshotEngineName = ScreenshotEngineName> = {
+  [N in Name]: { readonly engine: N; readonly options?: ScreenshotEngineOptions[N] | undefined };
+}[Name];
+
 /**
  * Options shared by both widget modes (HTTP and direct store).
  *
@@ -268,16 +295,10 @@ export interface SitepingBaseConfig {
    */
   showClosedMarkers?: boolean | undefined;
   /**
-   * Capture a JPEG screenshot of the annotated area on submit. Defaults to
-   * `false` — opt-in because:
-   *
-   * - it adds runtime weight (~60 KB gzip dynamic chunk for html2canvas-pro,
-   *   loaded only on first capture),
-   * - it embeds page content in the feedback (privacy/GDPR consideration —
-   *   inform end users in your widget host UI when enabling).
-   *
-   * `html2canvas-pro` ships as a regular dependency of `@siteping/widget` so the
-   * dynamic import always resolves; you don't need to install anything extra.
+   * Attach a screenshot to each feedback on submit, taken by
+   * `screenshotEngine`. Defaults to `false` — opt-in because it embeds page
+   * content in the feedback (privacy/GDPR consideration: inform end users in
+   * your widget host UI when enabling).
    *
    * **Masking sensitive elements:** add `data-siteping-ignore="true"` to any
    * element you do NOT want captured (password fields, credit-card forms,
@@ -287,6 +308,23 @@ export interface SitepingBaseConfig {
    * (or object storage) regardless of what was on the page.
    */
   enableScreenshot?: boolean | undefined;
+  /**
+   * What takes the screenshot when `enableScreenshot` is on: the built-in
+   * engine ({@link BuiltInScreenshotEngine}), or a list of
+   * them in the order they are tried. Defaults to `{ engine: "html2canvas" }`.
+   *
+   * ```ts
+   * screenshotEngine: { engine: "html2canvas", options: { maxWidth: 1600 } }
+   * ```
+   *
+   * The next engine is tried when one fails or gives nothing. When every engine
+   * fails, the feedback goes without an image.
+   *
+   * What the built-in engine needs is loaded only when it is used (~60 KB gzip
+   * for html2canvas-pro, which ships as a regular dependency of
+   * `@siteping/widget`; you don't need to install anything extra).
+   */
+  screenshotEngine?: BuiltInScreenshotEngine | readonly BuiltInScreenshotEngine[] | undefined;
   /**
    * Enable right-click (`contextmenu`) to instantly open the comment composer
    * at the cursor location. When enabled, a document-level listener intercepts

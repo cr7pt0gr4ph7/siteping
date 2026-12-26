@@ -18,7 +18,7 @@
  * submitted, just without an image.
  */
 
-import type { ScreenshotRegion } from "@siteping/core";
+import type { Html2CanvasEngineOptions, ScreenshotRegion } from "@siteping/core";
 
 type Html2CanvasFn = (element: HTMLElement, options?: Html2CanvasOptions) => Promise<HTMLCanvasElement>;
 
@@ -65,13 +65,6 @@ async function loadHtml2Canvas(): Promise<Html2CanvasFn | null> {
     }
     return null;
   }
-}
-
-export interface CaptureOptions {
-  /** JPEG quality 0..1 (default 0.85). */
-  quality?: number;
-  /** Max output width in CSS pixels (default 1200). Wider canvases are downscaled. */
-  maxWidth?: number;
 }
 
 /** Result of a contextual capture: the JPEG plus where the drawn rect sits in it. */
@@ -129,7 +122,7 @@ function roundPct(value: number): number {
  */
 export async function captureAnnotatedScreenshot(
   rect: DOMRect,
-  options?: CaptureOptions,
+  options?: Html2CanvasEngineOptions,
 ): Promise<AnnotatedScreenshot | null> {
   const html2canvas = await loadHtml2Canvas();
   if (!html2canvas) return null;

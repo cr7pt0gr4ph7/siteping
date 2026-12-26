@@ -1,9 +1,9 @@
 ---
 title: Screenshots
-description: Capture the annotated area as an image — with privacy masking and region metadata.
+description: Attach an image of the annotated area to each feedback — with privacy masking and region metadata.
 ---
 
-With `enableScreenshot: true`, the widget captures a JPEG of the area around each annotation when the client hits Send. Your triage view then shows exactly what they saw — including transient states like open dropdowns or hover styles that a later visit can't reproduce.
+With `enableScreenshot: true`, the widget attaches an image of the area around each annotation when the client hits Send. Your triage view then shows exactly what they saw — including transient states like open dropdowns or hover styles that a later visit can't reproduce.
 
 ```ts
 initSiteping({
@@ -13,7 +13,39 @@ initSiteping({
 });
 ```
 
+## Screenshot engines
+
+`screenshotEngine` is what takes the image: an engine given by its name, with optional [options](#engine-options), or a list in the order to try. There is one engine so far:
+
+```ts
+initSiteping({
+  endpoint: "/api/siteping",
+  projectName: "my-project",
+  enableScreenshot: true,
+  screenshotEngine: { engine: "html2canvas", options: { maxWidth: 1600 } },
+});
+```
+
+| Engine | The image | The client sees | Works in |
+|---|---|---|---|
+| `"html2canvas"` | the area around the annotation, rebuilt from the DOM ([limits](/docs/known-limitations#screenshots)) | nothing | every browser |
+
+The default is `{ engine: "html2canvas" }`. `screenshotEngine` does nothing without `enableScreenshot: true`. An unknown engine is skipped with a console warning.
+
+The next engine is tried when one isn't available, fails, or gives nothing.
+
+### Engine options
+
+`options` tunes a built-in engine, and may be left out. TypeScript checks them against the engine's name.
+
+| Engine | Option | Default | |
+|---|---|---|---|
+| `"html2canvas"` | `quality` | `0.85` | JPEG quality, from 0 to 1 |
+| `"html2canvas"` | `maxWidth` | `1200` | A wider image is scaled down to this many pixels |
+
 ## What gets captured
+
+With `html2canvas`:
 
 - The drawn rectangle **plus generous context** around it (up to ~280 px horizontally, ~220 px vertically), so the screenshot is recognizable, not a postage stamp.
 - Rendered at the device's pixel ratio, encoded as JPEG (quality 0.85), downscaled when wider than 1200 output pixels — on a 2× display that's about 600 CSS pixels of page width.
@@ -22,7 +54,7 @@ initSiteping({
 
 ## Privacy masking
 
-Add `data-siteping-ignore="true"` to any element that must never appear in a screenshot. The element and all its descendants are removed from the render:
+Add `data-siteping-ignore="true"` to any element that must never appear in a screenshot. The element and all its descendants are left out of the image:
 
 ```html
 <div data-siteping-ignore="true">
@@ -36,7 +68,7 @@ The value must be exactly `"true"` — the bare attribute or `"false"` does not 
 
 ## Failure is always safe
 
-Screenshot capture is best-effort by design: if the rendering engine fails to load or the capture throws, the feedback **still submits** — just without an image. A screenshot problem never loses a client's comment.
+Screenshot capture is best-effort by design: if every engine fails, the feedback **still submits** — just without an image. A screenshot problem never loses a client's comment.
 
 ## Where the image goes
 

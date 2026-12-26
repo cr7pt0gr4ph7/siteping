@@ -1,9 +1,9 @@
 ---
 title: Captures d'écran
-description: Capturer la zone annotée en image — avec masquage des données sensibles et métadonnées de région.
+description: Joindre une image de la zone annotée à chaque feedback — avec masquage des données sensibles et métadonnées de région.
 ---
 
-Avec `enableScreenshot: true`, le widget capture un JPEG de la zone autour de chaque annotation au moment où le client clique sur Envoyer. Votre vue de tri montre alors exactement ce qu'il voyait — y compris les états transitoires (menu déroulant ouvert, styles de survol) qu'une visite ultérieure ne pourrait pas reproduire.
+Avec `enableScreenshot: true`, le widget joint une image de la zone autour de chaque annotation au moment où le client clique sur Envoyer. Votre vue de tri montre alors exactement ce qu'il voyait — y compris les états transitoires (menu déroulant ouvert, styles de survol) qu'une visite ultérieure ne pourrait pas reproduire.
 
 ```ts
 initSiteping({
@@ -13,7 +13,39 @@ initSiteping({
 });
 ```
 
+## Moteurs de capture
+
+`screenshotEngine` est ce qui prend l'image : un moteur désigné par son nom, avec des [options](#options-des-moteurs) facultatives, ou une liste dans l'ordre d'essai. Il n'y a qu'un moteur pour l'instant :
+
+```ts
+initSiteping({
+  endpoint: "/api/siteping",
+  projectName: "mon-projet",
+  enableScreenshot: true,
+  screenshotEngine: { engine: "html2canvas", options: { maxWidth: 1600 } },
+});
+```
+
+| Moteur | L'image | Le client voit | Fonctionne dans |
+|---|---|---|---|
+| `"html2canvas"` | la zone autour de l'annotation, reconstruite à partir du DOM ([limites](/fr/docs/known-limitations#captures-décran)) | rien | tous les navigateurs |
+
+La valeur par défaut est `{ engine: "html2canvas" }`. `screenshotEngine` est sans effet sans `enableScreenshot: true`. Un moteur inconnu est ignoré avec un avertissement dans la console.
+
+Le moteur suivant est essayé quand un moteur n'est pas disponible, échoue ou ne donne rien.
+
+### Options des moteurs
+
+`options` règle un moteur intégré, et peut être omis. TypeScript les vérifie d'après le nom du moteur.
+
+| Moteur | Option | Par défaut | |
+|---|---|---|---|
+| `"html2canvas"` | `quality` | `0.85` | Qualité JPEG, de 0 à 1 |
+| `"html2canvas"` | `maxWidth` | `1200` | Une image plus large est réduite à ce nombre de pixels |
+
 ## Ce qui est capturé
+
+Avec `html2canvas` :
 
 - Le rectangle dessiné **plus une marge de contexte généreuse** (jusqu'à ~280 px horizontalement, ~220 px verticalement), pour que la capture soit lisible et pas réduite à un timbre-poste.
 - Rendu au ratio de pixels de l'appareil, encodé en JPEG (qualité 0,85), réduit au-delà de 1200 pixels de large en sortie — sur un écran 2×, cela correspond à environ 600 pixels CSS de largeur de page.
@@ -22,7 +54,7 @@ initSiteping({
 
 ## Masquer les données sensibles
 
-Ajoutez `data-siteping-ignore="true"` à tout élément qui ne doit jamais apparaître dans une capture. L'élément et tous ses descendants sont retirés du rendu :
+Ajoutez `data-siteping-ignore="true"` à tout élément qui ne doit jamais apparaître dans une capture. L'élément et tous ses descendants sont exclus de l'image :
 
 ```html
 <div data-siteping-ignore="true">
@@ -36,7 +68,7 @@ La valeur doit être exactement `"true"` — l'attribut nu ou `"false"` ne masqu
 
 ## L'échec est toujours sans danger
 
-La capture est volontairement « au mieux » : si le moteur de rendu ne se charge pas ou si la capture lève une erreur, le feedback **est quand même envoyé** — simplement sans image. Un problème de capture ne fait jamais perdre le commentaire d'un client.
+La capture est volontairement « au mieux » : si tous les moteurs échouent, le feedback **est quand même envoyé** — simplement sans image. Un problème de capture ne fait jamais perdre le commentaire d'un client.
 
 ## Où va l'image
 

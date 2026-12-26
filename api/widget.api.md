@@ -39,6 +39,13 @@ export interface AnnotationPayload {
 
 export type AnnotationResponse = Prettify<Serialized<AnnotationRecord>>;
 
+export type BuiltInScreenshotEngine<Name extends ScreenshotEngineName = ScreenshotEngineName> = {
+    [N in Name]: {
+        readonly engine: N;
+        readonly options?: ScreenshotEngineOptions[N] | undefined;
+    };
+}[Name];
+
 export type BuiltinLocale = (typeof BUILTIN_LOCALES)[number];
 
 export interface CommentPermissions {
@@ -94,6 +101,11 @@ export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 
 export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
 
+export interface Html2CanvasEngineOptions {
+    maxWidth?: number | undefined;
+    quality?: number | undefined;
+}
+
 export interface PageScope {
     url: string;
     urlPattern: null | string;
@@ -104,6 +116,12 @@ export interface RectData {
     wPct: number;
     xPct: number;
     yPct: number;
+}
+
+export type ScreenshotEngineName = keyof ScreenshotEngineOptions;
+
+export interface ScreenshotEngineOptions {
+    html2canvas: Html2CanvasEngineOptions;
 }
 
 export interface ScreenshotRegion {
@@ -631,6 +649,7 @@ interface SitepingBaseConfig {
     projectName: string;
     readOnly?: boolean | undefined;
     scopeAnnotationsByUrl?: boolean | undefined;
+    screenshotEngine?: BuiltInScreenshotEngine | readonly BuiltInScreenshotEngine[] | undefined;
     showAnnotationsToggle?: boolean | undefined;
     showClosedMarkers?: boolean | undefined;
     theme?: SitepingTheme | undefined;
