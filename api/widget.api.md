@@ -614,6 +614,7 @@ interface SitepingBaseConfig {
     enableRightClickComment?: boolean | undefined;
     enableScreenshot?: boolean | undefined;
     forceShow?: boolean | undefined;
+    fragmentLink?: SitepingDeepLinkOptions | boolean | undefined;
     getPageScope?: (() => PageScope) | undefined;
     identity?: SitepingIdentity | undefined;
     locale?: SitepingLocale | undefined;

@@ -138,7 +138,7 @@ interface NormalisedDeepLink {
 }
 
 /**
- * Resolve `SitepingConfig.deepLink` into a normalised shape.
+ * Resolve `SitepingConfig.deepLink` or `fragmentLink` into a normalised shape.
  *
  * - `undefined` / `false` → disabled, no URL parsing.
  * - `true` → enabled with default param name `siteping`.
@@ -149,6 +149,11 @@ function normaliseDeepLinkOptions(value: SitepingConfig["deepLink"]): Normalised
   if (value === undefined || value === false) return { enabled: false, param: "siteping" };
   if (value === true) return { enabled: true, param: "siteping" };
   return { enabled: true, param: value.param ?? "siteping" };
+}
+
+/** The link value under `param` in a query string or fragment, empty when absent or disabled. */
+function readLink(params: string, { enabled, param }: NormalisedDeepLink): string {
+  return (enabled && new URLSearchParams(params).get(param)) || "";
 }
 
 /**
@@ -683,6 +688,83 @@ export function launch(config: SitepingConfig): SitepingInstance {
   const initialScope = getScope();
   const initialOptions = markerQuery(initialScope, markerFilter);
   const deepLinkOpts = normaliseDeepLinkOptions(config.deepLink);
+  const fragmentLinkOpts = normaliseDeepLinkOptions(config.fragmentLink);
+  const readFragmentLink = (): string => readLink(window.location.hash.slice(1), fragmentLinkOpts);
+
+  /**
+   * Focus the feedback of a `deepLink` or `fragmentLink` value: `<id>`, or
+   * `<id>,panel=0` to leave the panel closed. Call it once the page's markers
+   * are rendered. Failures are non-fatal: an unknown ID just leaves the page
+   * as the user found it.
+   */
+  const followLink = (link: string): void => {
+    const [focusId, panelFlag] = link.split(",panel=");
+    if (!focusId) return;
+    const keepClosed = panelFlag === "0";
+    const scope = getScope();
+    const generation = markerGeneration;
+    const wasOpen = panelInstance?.isCurrentlyOpen;
+    const matched = markers.focusFeedback(focusId);
+    log(`link to ${focusId} ${matched ? "focused" : "did not match a visible feedback"}`);
+    // A link to a feedback — "Open on page", a reply notification —
+    // opens its detail view too, where its thread is (#381).
+    const openDetail = () =>
+      loadPanel()
+        .then(async (panel) => {
+          if (!panel || destroyed) return;
+          await panel.open();
+          panel.showFeedback(focusId);
+        })
+        .catch((err) => log("link could not open the feedback:", err));
+    if (matched) {
+      if (!keepClosed) openDetail();
+    } else if (!showClosedMarkers) {
+      // Under `showClosedMarkers: false` a closed feedback has no
+      // marker to focus, but a link to it still highlights its
+      // element and opens its detail view: look it up in the list the panel
+      // opens on (its All tab, in its default scope), where `showFeedback`
+      // will find it.
+      const panelQuery =
+        config.defaultPanelScope === "all" ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, url: scope.url };
+      client
+        .getFeedbacks(config.projectName, panelQuery)
+        .then(({ feedbacks }) => {
+          // A navigation, or the visitor opening the panel, since the
+          // link was read: it no longer speaks for this page.
+          if (destroyed || markerGeneration !== generation || (!wasOpen && panelInstance?.isCurrentlyOpen)) return;
+          const linked = feedbacks.find((f) => f.id === focusId);
+          if (!linked || !isClosedStatus(linked.status)) return;
+          // Only one that would have had a pin here with closed markers shown
+          const withClosed: MarkerFilter = { ...markerFilter, closed: true };
+          if (pageMarkers([linked], scope, withClosed).length === 0) return;
+          markers.revealHighlight(linked);
+          if (!keepClosed) openDetail();
+        })
+        .catch((err) => log("link could not load the feedback:", err));
+    }
+  };
+
+  // Unlike the query string, a fragment also changes without a page load: a
+  // click on `#siteping=<id>`, or a client-side route change to
+  // `/page#siteping=<id>`. Followed when it names another feedback, or when
+  // the page changed under it, once the page's markers are in.
+  let lastFragmentLink = readFragmentLink();
+  const followFragment = async (pageChanged: boolean): Promise<void> => {
+    const link = readFragmentLink();
+    const isNew = pageChanged || link !== lastFragmentLink;
+    lastFragmentLink = link;
+    if (!link || !isNew) return;
+    // A load can be superseded while it runs: wait for the latest one
+    let load: Promise<unknown> | undefined;
+    while (load !== markersLoad) {
+      load = markersLoad;
+      await load.catch(() => {});
+    }
+    if (!destroyed && link === readFragmentLink()) followLink(link);
+  };
+  const onHashChange = (): void => void followFragment(false);
+  if (fragmentLinkOpts.enabled) window.addEventListener("hashchange", onHashChange);
+
   // Claim a generation for the initial load so a navigation that fires while
   // this fetch is in flight (doRefresh bumps the counter) supersedes it — the
   // old page's markers must never clobber the page the user navigated to.
@@ -691,67 +773,17 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // ready. Marker aria-labels are built via `t(...)` at render time — without
   // this `Promise.all`, a fast HTTP response could outrun a slow locale chunk
   // and freeze marker labels in the English fallback for non-English locales.
-  Promise.all([client.getFeedbacks(config.projectName, initialOptions), localeReady])
+  let markersLoad: Promise<unknown> = Promise.all([
+    client.getFeedbacks(config.projectName, initialOptions),
+    localeReady,
+  ])
     .then(([{ feedbacks }]) => {
       if (destroyed || markerGeneration !== initialLoadGeneration) return;
       // Defensive client-side filter — backend may not yet support the `url` query.
       markers.render(pageMarkers(feedbacks, initialScope, markerFilter));
-      // Apply deeplink focus once markers exist. Failures here are
-      // non-fatal — a malformed URL or an unknown ID just leaves the page
-      // as the user found it, so log and move on.
-      if (deepLinkOpts.enabled) {
-        try {
-          // `<id>`, or `<id>,panel=0` to leave the panel closed
-          const [focusId, panelFlag] = (
-            new URLSearchParams(window.location.search).get(deepLinkOpts.param) ?? ""
-          ).split(",panel=");
-          const keepClosed = panelFlag === "0";
-          if (focusId) {
-            const matched = markers.focusFeedback(focusId);
-            log(
-              `deepLink ?${deepLinkOpts.param}=${focusId} ${matched ? "focused" : "did not match a visible feedback"}`,
-            );
-            // A link to a feedback — "Open on page", a reply notification —
-            // opens its detail view too, where its thread is (#381).
-            const openDetail = () =>
-              loadPanel()
-                .then(async (panel) => {
-                  if (!panel || destroyed) return;
-                  await panel.open();
-                  panel.showFeedback(focusId);
-                })
-                .catch((err) => log("deepLink could not open the feedback:", err));
-            if (matched) {
-              if (!keepClosed) openDetail();
-            } else if (!showClosedMarkers) {
-              // Under `showClosedMarkers: false` a closed feedback has no
-              // marker to focus, but a link to it still highlights its
-              // element and opens its detail view: look it up in the list the panel
-              // opens on (its All tab, in its default scope), where `showFeedback`
-              // will find it.
-              const panelQuery =
-                config.defaultPanelScope === "all" ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, url: initialScope.url };
-              client
-                .getFeedbacks(config.projectName, panelQuery)
-                .then(({ feedbacks }) => {
-                  // A navigation, or the visitor opening the panel, since the
-                  // link was read: it no longer speaks for this page.
-                  if (destroyed || markerGeneration !== initialLoadGeneration || panelInstance?.isCurrentlyOpen) return;
-                  const linked = feedbacks.find((f) => f.id === focusId);
-                  if (!linked || !isClosedStatus(linked.status)) return;
-                  // Only one that would have had a pin here with closed markers shown
-                  const withClosed: MarkerFilter = { ...markerFilter, closed: true };
-                  if (pageMarkers([linked], initialScope, withClosed).length === 0) return;
-                  markers.revealHighlight(linked);
-                  if (!keepClosed) openDetail();
-                })
-                .catch((err) => log("deepLink could not load the feedback:", err));
-            }
-          }
-        } catch (e) {
-          log("deepLink parsing failed:", e);
-        }
-      }
+      // Apply deeplink focus once markers exist; the fragment names the more
+      // specific target when the URL holds both links.
+      followLink(readFragmentLink() || readLink(window.location.search, deepLinkOpts));
     })
     .catch((err) => {
       log("Failed to load initial markers:", err);
@@ -784,16 +816,20 @@ export function launch(config: SitepingConfig): SitepingInstance {
     // rendering also invalidates any closed-panel fetch still in flight.
     const generation = ++markerGeneration;
     if (panelInstance?.isCurrentlyOpen) {
-      return panelInstance.refresh();
+      const refreshed = panelInstance.refresh();
+      markersLoad = refreshed;
+      return refreshed;
     }
     const scope = getScope();
-    return client.getFeedbacks(config.projectName, markerQuery(scope, markerFilter)).then(({ feedbacks }) => {
+    const rendered = client.getFeedbacks(config.projectName, markerQuery(scope, markerFilter)).then(({ feedbacks }) => {
       // Drop the result if a newer refresh superseded us (out-of-order
       // resolution), the widget was torn down, or the panel opened mid-flight
       // and now owns marker rendering itself.
       if (destroyed || generation !== markerGeneration || panelInstance?.isCurrentlyOpen) return;
       markers.render(pageMarkers(feedbacks, scope, markerFilter));
     });
+    markersLoad = rendered;
+    return rendered;
   };
 
   // `auto` follows the OS color scheme live, as the dashboard's does: the
@@ -819,7 +855,8 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // rather than triggering popstate) and listen for popstate/hashchange, then
   // re-fetch only when the scope key actually changes. This re-fetches data
   // only — it deliberately does NOT re-focus/re-scroll (deep-link focus stays
-  // initial-load only; see `deepLink`). Opt out with `watchNavigation: false`.
+  // initial-load only; see `deepLink`), except to a feedback the new URL's
+  // fragment names (see `fragmentLink`). Opt out with `watchNavigation: false`.
   let teardownNavigation: (() => void) | null = null;
   if (config.watchNavigation !== false && typeof window !== "undefined" && typeof history !== "undefined") {
     const scopeKey = (s: PageScope): string => `${s.url}\n${s.urlPattern ?? ""}`;
@@ -829,7 +866,10 @@ export function launch(config: SitepingConfig): SitepingInstance {
       const key = scopeKey(getScope());
       // Same scope (e.g. query-only or hash-only nav under the default pathname
       // scope) — nothing to re-fetch. Guards against pushState storms too.
-      if (key === lastScopeKey) return;
+      if (key === lastScopeKey) {
+        void followFragment(false);
+        return;
+      }
       const prevKey = lastScopeKey;
       lastScopeKey = key;
       markers.unpinHighlight(); // It belongs to the page just left
@@ -840,6 +880,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
         // silently suppressed — unless a newer navigation already moved on.
         if (lastScopeKey === key) lastScopeKey = prevKey;
       });
+      void followFragment(true);
     };
 
     const originalPushState = history.pushState;
@@ -881,6 +922,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
       destroyed = true;
       pendingOpen = false;
       teardownNavigation?.();
+      window.removeEventListener("hashchange", onHashChange);
       stopFollowingScheme?.();
       focusTracker.destroy();
       unsubAnnotation();

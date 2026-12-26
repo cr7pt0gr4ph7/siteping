@@ -64,9 +64,9 @@ export const IDENTITY_FIELD_MAX_LENGTH = 200;
 export const PROJECT_NAME_MAX_LENGTH = 191;
 export const CLIENT_ID_MAX_LENGTH = 191;
 
-/** Deep-link configuration — controls how a feedback id is read from the URL. */
+/** Link configuration of `deepLink` and `fragmentLink`: how a feedback id is read from the URL. */
 export interface SitepingDeepLinkOptions {
-  /** Query parameter name carrying the feedback id, and its optional `,panel=0` suffix. Defaults to `"siteping"`. */
+  /** Name of the query or fragment parameter carrying the feedback id, and its optional `,panel=0` suffix. Defaults to `"siteping"`. */
   param?: string | undefined;
 }
 
@@ -370,6 +370,25 @@ export interface SitepingBaseConfig {
    */
   deepLink?: boolean | SitepingDeepLinkOptions | undefined;
   /**
+   * `deepLink` through the URL's fragment: `/some/page#siteping=<id>`, with
+   * the same `,panel=0` / `,panel=1` suffix and the same effect. The fragment
+   * never reaches the server, and following such a link within a page doesn't
+   * reload it. Independent of `deepLink`: enable either or both. When the URL
+   * holds both links at load, the fragment's wins.
+   *
+   * - `false` / `undefined` (default): the fragment is not read.
+   * - `true`: enabled with default parameter name `siteping`.
+   * - object: enabled with a custom parameter name.
+   *
+   * Unlike `deepLink`, it is also followed after the initial load, when the
+   * fragment changes (a click on a link, back/forward) and, unless
+   * `watchNavigation` is `false`, when a client-side navigation leads to a URL
+   * that carries one. The parameter may sit among others
+   * (`#tab=2&siteping=<id>`), but not inside a hash router's route
+   * (`#/orders?siteping=<id>`).
+   */
+  fragmentLink?: boolean | SitepingDeepLinkOptions | undefined;
+  /**
    * Automatically re-fetch feedbacks when the page changes during client-side
    * (SPA) navigation. Enabled by default.
    *
@@ -384,7 +403,8 @@ export interface SitepingBaseConfig {
    *
    * This re-fetches data only — it deliberately does NOT re-focus or re-scroll
    * to an annotation (deep-link focus stays initial-load only; see `deepLink`),
-   * so normal browsing is never interrupted by a surprise scroll.
+   * so normal browsing is never interrupted by a surprise scroll. The one
+   * exception is a URL whose fragment names a feedback, under `fragmentLink`.
    *
    * - `true` (default) — watch navigation and re-fetch on route change.
    * - `false` — never touch the History API; hosts drive updates manually via

@@ -261,6 +261,7 @@ describe("types used in public signatures are exported", () => {
     expectTypeOf<ReturnType<NonNullable<SitepingConfig["getPageScope"]>>>().toEqualTypeOf<PageScope>();
     expectTypeOf<Parameters<NonNullable<SitepingConfig["onSkip"]>>>().toEqualTypeOf<[SitepingSkipReason]>();
     expectTypeOf<SitepingDeepLinkOptions>().toExtend<NonNullable<SitepingConfig["deepLink"]>>();
+    expectTypeOf<SitepingConfig["fragmentLink"]>().toEqualTypeOf<SitepingConfig["deepLink"]>();
     expectTypeOf<DiagnosticsCaptureOptions>().toExtend<NonNullable<SitepingConfig["captureDiagnostics"]>>();
   });
 

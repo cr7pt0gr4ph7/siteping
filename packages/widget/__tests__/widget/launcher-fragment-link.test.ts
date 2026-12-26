@@ -1,0 +1,225 @@
+// @vitest-environment jsdom
+
+import { MemoryStore } from "@siteping/adapter-memory";
+import type { FeedbackStatus, SitepingStoreConfig } from "@siteping/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mockMatchMedia } from "../helpers.js";
+
+mockMatchMedia(false);
+
+// `fragmentLink` end to end: the real launcher, panel and markers over a
+// MemoryStore. Only the anchor's resolution is stubbed, which needs a layout.
+vi.mock(new URL("../../src/dom/resolver.js", import.meta.url).pathname, () => ({
+  resolveAnnotation: () => ({
+    element: document.body,
+    rect: new DOMRect(100, 100, 200, 100),
+    confidence: 1,
+    strategy: "css" as const,
+  }),
+}));
+
+if (typeof globalThis.CSS === "undefined") {
+  (globalThis as Record<string, unknown>).CSS = { escape: (s: string) => s };
+} else if (!CSS.escape) {
+  CSS.escape = (s: string) => s;
+}
+Element.prototype.scrollIntoView = () => {};
+
+import { launch } from "../../src/launcher.js";
+
+async function seed(store: MemoryStore, name: string, url: string, status: FeedbackStatus = "open"): Promise<string> {
+  const { id } = await store.createFeedback({
+    projectName: "demo",
+    type: "bug",
+    message: `feedback ${name}`,
+    status,
+    url,
+    viewport: "1920x1080",
+    userAgent: "test",
+    authorName: "Alice",
+    authorEmail: "alice@example.com",
+    clientId: name,
+    annotations: [
+      {
+        cssSelector: "div.hero",
+        xpath: "/html/body/div",
+        textSnippet: "hero",
+        elementTag: "DIV",
+        textPrefix: "",
+        textSuffix: "",
+        fingerprint: "0:0:0",
+        neighborText: "",
+        xPct: 0.1,
+        yPct: 0.1,
+        wPct: 0.5,
+        hPct: 0.5,
+        scrollX: 0,
+        scrollY: 0,
+        viewportW: 1920,
+        viewportH: 1080,
+        devicePixelRatio: 1,
+      },
+    ],
+  });
+  return id;
+}
+
+const shadow = () => document.querySelector("siteping-widget")!.shadowRoot!;
+const panelOpen = () => shadow().querySelector(".sp-panel--open") !== null;
+const detailText = () => shadow().querySelector(".sp-detail--visible")?.textContent ?? "";
+/** Highlights on the page, those fading out left aside. */
+const highlights = () =>
+  [...document.querySelectorAll<HTMLElement>("#siteping-markers > div:not([data-feedback-id])")].filter(
+    (h) => h.style.opacity !== "0",
+  );
+const pin = (id: string) => document.querySelector(`#siteping-markers [data-feedback-id="${id}"]`);
+
+describe("launcher: fragmentLink", () => {
+  let store: MemoryStore;
+  let first: string;
+  let second: string;
+  let elsewhere: string;
+  let closed: string;
+  let instance: ReturnType<typeof launch> | undefined;
+  /** Ids of the pins scrolled to, in order. Read as they scroll: a refresh replaces the pins. */
+  let pinScrolls: (string | undefined)[];
+
+  const start = (options: Partial<Omit<SitepingStoreConfig, "endpoint">> = {}) => {
+    instance = launch({ store, projectName: "demo", forceShow: true, fragmentLink: true, ...options });
+  };
+  const idle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  beforeEach(async () => {
+    localStorage.clear();
+    pinScrolls = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      // A panel card scrolls too: leave it out
+      if (this.closest("#siteping-markers")) pinScrolls.push((this as HTMLElement).dataset.feedbackId);
+    });
+    store = new MemoryStore();
+    first = await seed(store, "first", "/");
+    second = await seed(store, "second", "/");
+    elsewhere = await seed(store, "elsewhere", "/pricing");
+    closed = await seed(store, "closed", "/", "resolved");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    instance?.destroy();
+    instance = undefined;
+    for (const el of document.querySelectorAll("siteping-widget, #siteping-markers")) el.remove();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("focuses the annotation and opens its detail view on load", async () => {
+    window.history.replaceState(null, "", `/#siteping=${first}`);
+    start();
+
+    await vi.waitFor(() => expect(detailText()).toContain("feedback first"));
+    expect(pinScrolls).toEqual([first]);
+    // Still there once the panel has loaded its list, and the pins with it
+    expect(highlights()).toHaveLength(1);
+  });
+
+  it("drops the highlight on a client-side navigation to another page", async () => {
+    window.history.replaceState(null, "", `/#siteping=${closed}`);
+    start({ showClosedMarkers: false });
+    await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
+    expect(highlights()).toHaveLength(1);
+
+    window.history.pushState(null, "", "/pricing");
+    await vi.waitFor(() => expect(pin(elsewhere)).not.toBeNull());
+    expect(highlights()).toHaveLength(0);
+  });
+
+  it("leaves the panel closed with panel=0, among other parameters and under a custom name", async () => {
+    window.history.replaceState(null, "", `/#tab=2&fb=${first},panel=0`);
+    start({ fragmentLink: { param: "fb" } });
+
+    await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+    await idle();
+    expect(panelOpen()).toBe(false);
+  });
+
+  it("is off by default, and doesn't enable the query parameter", async () => {
+    window.history.replaceState(null, "", `/#siteping=${first}`);
+    start({ fragmentLink: undefined, deepLink: true });
+    await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+    await idle();
+    expect(pinScrolls).toEqual([]);
+    instance?.destroy();
+
+    window.history.replaceState(null, "", `/?siteping=${first}`);
+    start();
+    await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+    await idle();
+    expect(pinScrolls).toEqual([]);
+  });
+
+  it("wins over the query's link", async () => {
+    window.history.replaceState(null, "", `/?siteping=${first}#siteping=${second},panel=0`);
+    start({ deepLink: true });
+
+    await vi.waitFor(() => expect(pinScrolls).toEqual([second]));
+    await idle();
+    expect(pinScrolls).toEqual([second]);
+  });
+
+  it.each([true, false])(
+    "follows a fragment that changes on the page (watchNavigation: %s)",
+    async (watchNavigation) => {
+      start({ watchNavigation });
+      await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+
+      window.location.hash = `siteping=${first},panel=0`;
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+
+      window.location.hash = `siteping=${second},panel=1`;
+      await vi.waitFor(() => expect(detailText()).toContain("feedback second"));
+      expect(pinScrolls).toEqual([first, second]);
+    },
+  );
+
+  it("follows a client-side navigation to another page's annotation, once its markers are in", async () => {
+    start();
+    await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+
+    window.history.pushState(null, "", `/pricing#siteping=${elsewhere},panel=0`);
+    // A router's own effect often refreshes too, which supersedes the watcher's load
+    void instance!.refresh();
+
+    await vi.waitFor(() => expect(pinScrolls).toEqual([elsewhere]));
+    await idle();
+    expect(pinScrolls).toEqual([elsewhere]);
+  });
+
+  it("doesn't scroll again while the fragment stays the same", async () => {
+    window.history.replaceState(null, "", `/#siteping=${first},panel=0`);
+    start();
+    await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+
+    window.history.replaceState(null, "", `/?tab=2#siteping=${first},panel=0`);
+    await instance!.refresh();
+    await idle();
+    expect(pinScrolls).toEqual([first]);
+  });
+
+  it("shows a closed feedback without a marker in the panel already open", async () => {
+    start({ showClosedMarkers: false });
+    instance!.open();
+    await vi.waitFor(() => expect(shadow().querySelector(`.sp-card[data-feedback-id="${closed}"]`)).not.toBeNull());
+
+    window.location.hash = `siteping=${closed}`;
+    await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
+  });
+
+  it("stops following after destroy()", async () => {
+    start();
+    await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+    instance!.destroy();
+
+    window.location.hash = `siteping=${first}`;
+    await idle();
+    expect(pinScrolls).toEqual([]);
+  });
+});
