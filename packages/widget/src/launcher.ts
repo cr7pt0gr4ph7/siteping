@@ -701,7 +701,11 @@ export function launch(config: SitepingConfig): SitepingInstance {
       // as the user found it, so log and move on.
       if (deepLinkOpts.enabled) {
         try {
-          const focusId = new URLSearchParams(window.location.search).get(deepLinkOpts.param);
+          // `<id>`, or `<id>,panel=0` to leave the panel closed
+          const [focusId, panelFlag] = (
+            new URLSearchParams(window.location.search).get(deepLinkOpts.param) ?? ""
+          ).split(",panel=");
+          const keepClosed = panelFlag === "0";
           if (focusId) {
             const matched = markers.focusFeedback(focusId);
             log(
@@ -718,13 +722,13 @@ export function launch(config: SitepingConfig): SitepingInstance {
                 })
                 .catch((err) => log("deepLink could not open the feedback:", err));
             if (matched) {
-              openDetail();
+              if (!keepClosed) openDetail();
             } else if (!showClosedMarkers) {
               // Under `showClosedMarkers: false` a closed feedback has no
               // marker to focus, but a link to it still highlights its
-              // element and opens its detail view: look it up in the list the
-              // panel opens on (its All tab, in its default scope), where
-              // `showFeedback` will find it.
+              // element and opens its detail view: look it up in the list the panel
+              // opens on (its All tab, in its default scope), where `showFeedback`
+              // will find it.
               const panelQuery =
                 config.defaultPanelScope === "all" ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, url: initialScope.url };
               client
@@ -739,7 +743,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
                   const withClosed: MarkerFilter = { ...markerFilter, closed: true };
                   if (pageMarkers([linked], initialScope, withClosed).length === 0) return;
                   markers.revealHighlight(linked);
-                  openDetail();
+                  if (!keepClosed) openDetail();
                 })
                 .catch((err) => log("deepLink could not load the feedback:", err));
             }
