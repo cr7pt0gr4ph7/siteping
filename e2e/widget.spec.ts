@@ -1486,6 +1486,38 @@ test.describe("Go to annotation", () => {
     await expect(page).toHaveURL("http://localhost:3999/embed");
   });
 
+  test("follows a fragment link clicked on the page", async ({ page, browserName }) => {
+    const project = `e2e-${browserName}-fragment-link`;
+    const anchor = { cssSelector: "#target-element", xpath: "/html/body/div[2]/p", textSnippet: "", elementTag: "P" };
+    await seed(page, project, anchor);
+    await page.evaluate(async (projectName) => {
+      (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+      const { initSiteping } = await import("/widget.js" as string);
+      initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, fragmentLink: true });
+    }, project);
+    const pin = page.locator("#siteping-markers [data-feedback-id]");
+    await expect(pin).toBeVisible();
+    const id = await pin.getAttribute("data-feedback-id");
+    const follow = (hash: string) =>
+      page.evaluate((href) => {
+        const link = document.createElement("a");
+        link.href = href;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      }, hash);
+
+    // Out of view first: the link has to scroll back to the pin
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(pin).not.toBeInViewport();
+    await follow(`#siteping=${id},panel=0`);
+    await expect(pin).toBeInViewport();
+    await expect(page.locator(".sp-panel--open")).toHaveCount(0);
+
+    await follow(`#siteping=${id}`);
+    await expect(page.locator(".sp-detail--visible")).toContainText("Go to annotation feedback");
+  });
+
   test("scrolls to the stored offsets while the markers are hidden", async ({ page, browserName }) => {
     await seed(page, `e2e-${browserName}-goto-hidden`, {
       cssSelector: "#target-element",
