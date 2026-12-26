@@ -4,15 +4,22 @@ import type { CustomScreenshotEngine, ScreenshotEngine } from "@siteping/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isolateFromHost } from "../../src/host-isolation.js";
 
-const mocks = vi.hoisted(() => ({ render: vi.fn(), createRender: vi.fn() }));
+const mocks = vi.hoisted(() => ({ captureTab: vi.fn(), render: vi.fn(), createRender: vi.fn() }));
 
+vi.mock("@siteping/screenshot-tabcapture", () => ({
+  createTabCaptureEngine: () => ({ onScreenshot: mocks.captureTab }),
+}));
 vi.mock("@siteping/screenshot-html2canvas", () => ({
   createHtml2CanvasEngine: mocks.createRender,
 }));
 
-const { resolveScreenshotEngines, takeScreenshot } = await import("../../src/screenshot-engines.js");
+const { preloadScreenshotEngines, resolveScreenshotEngines, takeScreenshot } = await import(
+  "../../src/screenshot-engines.js"
+);
 
+const TABCAPTURE = { engine: "tabcapture" } as const;
 const HTML2CANVAS = { engine: "html2canvas" } as const;
+const TAB = { dataUrl: "data:image/jpeg;base64,TAB", region: null };
 const RENDERED = { dataUrl: "data:image/jpeg;base64,DOM", region: { xPct: 0, yPct: 0, wPct: 1, hPct: 1 } };
 const rect = new DOMRect(10, 20, 30, 40);
 const context = { rect, ignoreElement: expect.any(Function), isWidgetElement: expect.any(Function) };
@@ -20,6 +27,7 @@ const context = { rect, ignoreElement: expect.any(Function), isWidgetElement: ex
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  mocks.captureTab.mockReset().mockResolvedValue(TAB);
   mocks.render.mockReset().mockResolvedValue(RENDERED);
   mocks.createRender.mockReset().mockReturnValue({ onScreenshot: mocks.render });
 });
@@ -28,7 +36,7 @@ afterEach(() => warn.mockRestore());
 describe("resolveScreenshotEngines", () => {
   it("is off without enableScreenshot, whatever the engines", () => {
     expect(resolveScreenshotEngines(undefined, undefined)).toEqual([]);
-    expect(resolveScreenshotEngines(false, [HTML2CANVAS])).toEqual([]);
+    expect(resolveScreenshotEngines(false, [TABCAPTURE, HTML2CANVAS])).toEqual([]);
   });
 
   it("defaults to `html2canvas`, and takes an empty list at its word", () => {
@@ -39,7 +47,7 @@ describe("resolveScreenshotEngines", () => {
   it("keeps the order and the options", () => {
     const custom = { onScreenshot: () => null };
     const tuned = { engine: "html2canvas", options: { maxWidth: 800 } } as const;
-    expect(resolveScreenshotEngines(true, [custom, tuned])).toEqual([custom, tuned]);
+    expect(resolveScreenshotEngines(true, [TABCAPTURE, custom, tuned])).toEqual([TABCAPTURE, custom, tuned]);
   });
 
   it("takes a lone engine", () => {
@@ -65,24 +73,36 @@ describe("resolveScreenshotEngines", () => {
 });
 
 describe("takeScreenshot", () => {
-  const custom = { onScreenshot: () => ({ dataUrl: "data:image/png;base64,AAAA" }) };
-
   it("takes nothing without an engine", async () => {
     expect(await takeScreenshot(rect, [])).toBeNull();
+    expect(mocks.captureTab).not.toHaveBeenCalled();
     expect(mocks.render).not.toHaveBeenCalled();
   });
 
   it("stops at the first engine that works", async () => {
-    expect(await takeScreenshot(rect, [HTML2CANVAS, custom])).toEqual(RENDERED);
-    expect(mocks.render).toHaveBeenCalledExactlyOnceWith(context);
+    expect(await takeScreenshot(rect, [TABCAPTURE, HTML2CANVAS])).toEqual(TAB);
+    expect(mocks.captureTab).toHaveBeenCalledExactlyOnceWith(context);
+    expect(mocks.render).not.toHaveBeenCalled();
+
+    mocks.captureTab.mockClear();
+    expect(await takeScreenshot(rect, [HTML2CANVAS, TABCAPTURE])).toEqual(RENDERED);
+    expect(mocks.captureTab).not.toHaveBeenCalled();
+  });
+
+  it("goes on when the browser can't capture a tab, without a warning", async () => {
+    mocks.captureTab.mockReturnValue(null);
+    expect(await takeScreenshot(rect, [TABCAPTURE, HTML2CANVAS])).toEqual(RENDERED);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("goes on when the visitor refuses", async () => {
+    mocks.captureTab.mockRejectedValue(new DOMException("Permission denied", "NotAllowedError"));
+    expect(await takeScreenshot(rect, [TABCAPTURE, HTML2CANVAS])).toEqual(RENDERED);
   });
 
   it("goes on when the rendering gives nothing", async () => {
     mocks.render.mockResolvedValue(null);
-    expect(await takeScreenshot(rect, [HTML2CANVAS, custom])).toEqual({
-      dataUrl: "data:image/png;base64,AAAA",
-      region: null,
-    });
+    expect(await takeScreenshot(rect, [HTML2CANVAS, TABCAPTURE])).toEqual(TAB);
   });
 
   it("hands the engine its options", async () => {
@@ -91,10 +111,28 @@ describe("takeScreenshot", () => {
   });
 
   it("resolves null, and never rejects, when every engine fails", async () => {
+    mocks.captureTab.mockRejectedValue(new Error("no frame"));
     mocks.render.mockRejectedValue(new Error("no canvas"));
-    const fails = { onScreenshot: () => Promise.reject(new Error("no image")) };
-    expect(await takeScreenshot(rect, [fails, HTML2CANVAS])).toBeNull();
+    expect(await takeScreenshot(rect, [TABCAPTURE, HTML2CANVAS])).toBeNull();
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("reaches the tab capture synchronously once preloaded: the prompt needs the click", async () => {
+    vi.resetModules();
+    const fresh = await import("../../src/screenshot-engines.js");
+    fresh.preloadScreenshotEngines([HTML2CANVAS, TABCAPTURE]);
+    await vi.dynamicImportSettled();
+
+    const taken = fresh.takeScreenshot(rect, [TABCAPTURE]);
+    expect(mocks.captureTab).toHaveBeenCalledOnce();
+    await taken;
+  });
+
+  it("captures without a preload too", async () => {
+    vi.resetModules();
+    const fresh = await import("../../src/screenshot-engines.js");
+    fresh.preloadScreenshotEngines([HTML2CANVAS]);
+    expect(await fresh.takeScreenshot(rect, [TABCAPTURE])).toEqual(TAB);
   });
 });
 
@@ -180,4 +218,8 @@ describe("a custom engine", () => {
     }
     expect(warn).toHaveBeenCalledTimes(2);
   });
+});
+
+it("preloads nothing when no engine captures the tab", () => {
+  expect(() => preloadScreenshotEngines([])).not.toThrow();
 });

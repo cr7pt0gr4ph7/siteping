@@ -1,6 +1,6 @@
 ---
 title: Screenshots
-description: Attach an image to each feedback, rendered from the page or taken by your own engine — with privacy masking and region metadata.
+description: Attach an image to each feedback, rendered from the page or captured from the tab — with privacy masking and region metadata.
 ---
 
 With `enableScreenshot: true`, the widget attaches an image of the area around each annotation when the client hits Send. Your triage view then shows exactly what they saw — including transient states like open dropdowns or hover styles that a later visit can't reproduce.
@@ -15,24 +15,27 @@ initSiteping({
 
 ## Screenshot engines
 
-`screenshotEngine` is what takes the image: the built-in engine, given by its name with optional [options](#engine-options), or [an engine of your own](#your-own-engine). Pass one, or a list in the order to try:
+`screenshotEngine` is what takes the image: a built-in engine, given by its name with optional [options](#engine-options), or [an engine of your own](#your-own-engine). Pass one, or a list in the order to try:
 
 ```ts
 initSiteping({
   endpoint: "/api/siteping",
   projectName: "my-project",
   enableScreenshot: true,
-  screenshotEngine: { engine: "html2canvas", options: { maxWidth: 1600 } },
+  screenshotEngine: [{ engine: "tabcapture" }, { engine: "html2canvas", options: { maxWidth: 1600 } }],
 });
 ```
 
 | Engine | The image | The client sees | Works in |
 |---|---|---|---|
+| `"tabcapture"` | the area around the annotation, exactly as displayed | the browser's own prompt to share the tab, on each feedback | desktop browsers, on HTTPS or `localhost` |
 | `"html2canvas"` | the area around the annotation, rebuilt from the DOM ([limits](/docs/known-limitations#screenshots)) | nothing | every browser |
 
 The default is `{ engine: "html2canvas" }`. `screenshotEngine` does nothing without `enableScreenshot: true`. An unknown engine is skipped with a console warning.
 
-The next engine is tried when one isn't available, fails, or gives nothing.
+The next engine is tried when one isn't available, fails, gives nothing, or is **refused by the client** in the browser's prompt.
+
+> With `tabcapture`, then `html2canvas`, a client who refuses to share the tab still sends an image, rebuilt from the page. Give `tabcapture` alone if no image may leave without their consent.
 
 ### Engine options
 
@@ -43,9 +46,11 @@ The next engine is tried when one isn't available, fails, or gives nothing.
 | `"html2canvas"` | `quality` | `0.85` | JPEG quality, from 0 to 1 |
 | `"html2canvas"` | `maxWidth` | `1200` | A wider image is scaled down to this many pixels |
 
-### The engine as a package
+`"tabcapture"` has no options.
 
-The built-in engine is a package of its own. The widget installs it and downloads it only when it needs it, so the name above is all you need. Import the engine to use it inside [an engine of your own](#your-own-engine):
+### The engines as packages
+
+Each built-in engine is a package of its own. The widget installs both and downloads one only when it needs it, so the names above are all you need. Import an engine to use it inside [an engine of your own](#your-own-engine):
 
 ```ts
 import { createHtml2CanvasEngine } from "@siteping/screenshot-html2canvas";
@@ -65,9 +70,10 @@ initSiteping({
 
 | Package | Exports |
 |---|---|
+| `@siteping/screenshot-tabcapture` | `createTabCaptureEngine()` |
 | `@siteping/screenshot-html2canvas` | `createHtml2CanvasEngine(options)`, with the options above |
 
-Add the package to your own dependencies.
+Add the packages you import to your own dependencies.
 
 ### Your own engine
 
@@ -112,12 +118,21 @@ With `html2canvas`:
 
 - The drawn rectangle **plus generous context** around it (up to ~280 px horizontally, ~220 px vertically), so the screenshot is recognizable, not a postage stamp.
 - Rendered at the device's pixel ratio, encoded as JPEG (quality 0.85), downscaled when wider than 1200 output pixels — on a 2× display that's about 600 CSS pixels of page width.
-- A `screenshotRegion` — the annotation's position inside the image as fractions — travels with it, so dashboards can re-draw the rectangle on top of the screenshot. A custom engine may give none.
+
+With `tabcapture`:
+
+- The same area as with `html2canvas`, at the resolution of the screen, scaled down only when the image would exceed the 1.5 MB cap. What lies outside the window is missing from the image, and there is no image when the annotation itself was scrolled out of it.
+- The widget hides itself for the moment the picture is taken, and stops sharing right after.
+- The browser suggests the current tab, but the client may pick another tab, a window or a whole screen: not every browser offers tabs (Firefox lists only windows and screens). Another tab gives the same area of that tab. A window or a screen gives no image, since the annotation's place in it is unknown: the next engine is tried. List `html2canvas` after `tabcapture` to have an image in those browsers.
+
+With both:
+
+- A `screenshotRegion` — the annotation's position inside the image as fractions — travels with it, so dashboards can re-draw the rectangle on top of the screenshot.
 - Captured **once** per submission and reused across retries.
 
 ## Privacy masking
 
-Add `data-siteping-ignore="true"` to any element that must never appear in a screenshot. The element and all its descendants are left out of the image by the built-in engine:
+Add `data-siteping-ignore="true"` to any element that must never appear in a screenshot. The element and all its descendants are left out of the image by the built-in engines:
 
 ```html
 <div data-siteping-ignore="true">
@@ -126,6 +141,8 @@ Add `data-siteping-ignore="true"` to any element that must never appear in a scr
 ```
 
 The value must be exactly `"true"` — the bare attribute or `"false"` does not mask. The widget's own UI opts out the same way, so screenshots never contain SitePing chrome.
+
+With `tabcapture`, masked elements disappear from the page for the moment the picture is taken, and the image shows what is behind them. Nothing can be masked in another tab they choose to share.
 
 > Masking an element also disables [right-click commenting](/docs/widget/right-click) on it — the widget treats `data-siteping-ignore` as "not mine to touch". Its text is never recorded with an annotation either: not when the annotation lands on the masked element or inside it, not in the text snippet of an element that contains it, and not as the surrounding context of a neighbouring one.
 

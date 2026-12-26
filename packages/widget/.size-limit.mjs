@@ -34,9 +34,15 @@ export default [
     gzip: true,
   },
   {
+    name: "Tab capture, on first annotation when enabled (lazy)",
+    path: "../screenshot-tabcapture/dist/index.js",
+    limit: "4 KB",
+    gzip: true,
+  },
+  {
     name: "IIFE script bundle (index.global.js)",
     path: "dist/index.global.js",
-    limit: "147.5 KB",
+    limit: "151 KB",
     gzip: true,
   },
 ];

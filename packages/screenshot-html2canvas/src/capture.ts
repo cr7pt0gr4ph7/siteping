@@ -18,7 +18,13 @@
  * submitted, just without an image.
  */
 
-import type { Html2CanvasEngineOptions, ScreenshotContext, ScreenshotRegion, ScreenshotResult } from "@siteping/core";
+import {
+  type Html2CanvasEngineOptions,
+  type ScreenshotContext,
+  type ScreenshotRegion,
+  type ScreenshotResult,
+  screenshotArea,
+} from "@siteping/core";
 
 type Html2CanvasFn = (element: HTMLElement, options?: Html2CanvasOptions) => Promise<HTMLCanvasElement>;
 
@@ -122,24 +128,19 @@ export async function captureAnnotatedScreenshot(
   const quality = options?.quality ?? 0.85;
   const maxWidth = options?.maxWidth ?? 1200;
 
-  // Contextual padding, proportional to the rect with fixed floor/ceiling —
-  // small rects still get enough context to be recognizable, huge rects
-  // don't balloon the capture (CSS px).
-  const padX = clamp(48, rect.width * 0.6, 280);
-  const padY = clamp(48, rect.height * 0.6, 220);
-
   // Document coordinates of the drawn rect (rect is viewport-relative).
   const docX = window.scrollX + rect.x;
   const docY = window.scrollY + rect.y;
+  const padded = screenshotArea({ x: docX, y: docY, width: rect.width, height: rect.height });
 
   // Clamp the padded capture area to the document bounds so the engine
   // never renders blank out-of-document margins.
   const docW = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
   const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-  const capX = Math.max(0, docX - padX);
-  const capY = Math.max(0, docY - padY);
-  const capW = Math.min(docW, docX + rect.width + padX) - capX;
-  const capH = Math.min(docH, docY + rect.height + padY) - capY;
+  const capX = Math.max(0, padded.x);
+  const capY = Math.max(0, padded.y);
+  const capW = Math.min(docW, padded.x + padded.width) - capX;
+  const capH = Math.min(docH, padded.y + padded.height) - capY;
   if (capW <= 0 || capH <= 0) return null;
 
   // Fractions are resolution-independent — computed once from CSS-px

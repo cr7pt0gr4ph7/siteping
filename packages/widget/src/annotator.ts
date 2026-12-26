@@ -15,7 +15,7 @@ import { isolateFromHost, registerEscapeLayer } from "./host-isolation.js";
 import type { TFunction } from "./i18n/index.js";
 import { Popup } from "./popup.js";
 import { NO_VIEWPORT_INSETS, type ViewportInsets } from "./popup-placement.js";
-import { resolveScreenshotEngines, takeScreenshot } from "./screenshot-engines.js";
+import { preloadScreenshotEngines, resolveScreenshotEngines, takeScreenshot } from "./screenshot-engines.js";
 import { SYSTEM_FONT, type ThemeColors } from "./styles/theme.js";
 import { canHover, isCoarsePointer, prefersReducedMotion } from "./viewport.js";
 
@@ -204,6 +204,7 @@ export class Annotator {
   private activate(): void {
     if (this.isActive) return;
     this.isActive = true;
+    preloadScreenshotEngines(this.screenshotEngines);
     const drawMode = !this.instantMode;
     const touch = isCoarsePointer();
     // The visible copy on touch says "tap an element". The overlay's name keeps
@@ -828,11 +829,12 @@ export class Annotator {
     session: PopupSession,
   ): Promise<void> {
     // Screenshot capture is the slow part. Capture once and reuse the
-    // cached data URL + region on every retry — re-rendering the page after
-    // each failed submit would punish the user for a network blip.
+    // cached data URL + region on every retry — re-rendering the page, or asking
+    // to share the tab again, after each failed submit would punish the user
+    // for a network blip.
     //
-    // Nothing is awaited before this: a custom engine may open a browser
-    // prompt that needs the click on Send this runs from.
+    // Nothing is awaited before this: the browser's share prompt needs the
+    // click on Send this runs from.
     if (session.screenshot === undefined) {
       // The rect is in viewport coordinates of the selection moment — follow
       // any scroll since (revealSelection) so the capture frames the same content.

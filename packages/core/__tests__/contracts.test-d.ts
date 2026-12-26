@@ -79,6 +79,7 @@ describe("SitepingConfig discriminated union", () => {
         projectName: "p",
         store,
         screenshotEngine: [
+          { engine: "tabcapture" },
           { onScreenshot: async ({ rect }) => (rect.width > 0 ? { dataUrl: "data:image/png;base64,AA" } : null) },
           { engine: "html2canvas", options: { quality: 0.7 } },
         ],
@@ -95,6 +96,8 @@ describe("SitepingConfig discriminated union", () => {
       foreignOption: { engine: "html2canvas", options: { scale: 2 } },
       // @ts-expect-error — the wrong type for an option
       wrongType: [{ engine: "html2canvas", options: { maxWidth: "1600" } }],
+      // @ts-expect-error — tabcapture has no options
+      otherEngine: { engine: "tabcapture", options: { maxWidth: 1600 } },
     };
     // @ts-expect-error — the flag takes no engine
     const flag: SitepingConfig = { projectName: "p", store, enableScreenshot: [{ engine: "html2canvas" }] };

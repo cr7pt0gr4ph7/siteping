@@ -181,10 +181,16 @@ export interface Html2CanvasEngineOptions {
 }
 
 /**
- * The built-in screenshot engine, with its options. It is a package of its own,
- * which the widget loads on first use.
+ * The built-in screenshot engines, with the options each takes. Each is a
+ * package of its own, which the widget loads on first use.
  */
 export interface ScreenshotEngineOptions {
+  /**
+   * The area around the annotation as the visitor sees it. The browser asks
+   * them, on each feedback, to share the tab. Desktop browsers only. No options.
+   * `@siteping/screenshot-tabcapture`.
+   */
+  tabcapture: Record<string, never>;
   /**
    * The area around the annotation, rebuilt from the DOM by html2canvas-pro. No
    * prompt, in every browser, but some content can't be redrawn.
@@ -350,7 +356,7 @@ export interface SitepingBaseConfig {
    *
    * **Masking sensitive elements:** add `data-siteping-ignore="true"` to any
    * element you do NOT want captured (password fields, credit-card forms,
-   * API tokens shown in the UI, etc.). The built-in engine leaves matching
+   * API tokens shown in the UI, etc.). The built-in engines leave matching
    * elements *and their descendants* out; a custom one has to (see
    * `ScreenshotContext.ignoreElement`). Do this BEFORE turning on screenshots
    * in production — once a feedback is saved, the screenshot is in your DB
@@ -358,22 +364,25 @@ export interface SitepingBaseConfig {
    */
   enableScreenshot?: boolean | undefined;
   /**
-   * What takes the screenshot when `enableScreenshot` is on: the built-in
+   * What takes the screenshot when `enableScreenshot` is on: a built-in
    * engine ({@link BuiltInScreenshotEngine}) or your own
    * ({@link CustomScreenshotEngine}), or a list of them in the order they are
    * tried. Defaults to `{ engine: "html2canvas" }`.
    *
    * ```ts
    * screenshotEngine: [
-   *   { onScreenshot: async ({ rect }) => myRenderer(rect) },
+   *   { engine: "tabcapture" },
    *   { engine: "html2canvas", options: { maxWidth: 1600 } },
    * ]
    * ```
    *
-   * The next engine is tried when one fails or gives nothing. When every engine
-   * fails, the feedback goes without an image.
+   * The next engine is tried when one isn't available in the browser, fails,
+   * gives nothing, or is refused by the visitor in the browser's prompt: after
+   * `"tabcapture"`, an `"html2canvas"` still attaches a rebuilt image. Give
+   * `"tabcapture"` alone to send no image without the visitor's consent. When
+   * every engine fails, the feedback goes without an image.
    *
-   * What the built-in engine needs is loaded only when it is used (~60 KB gzip
+   * What a built-in engine needs is loaded only when it is used (~60 KB gzip
    * for html2canvas-pro, which ships as a regular dependency of
    * `@siteping/widget`; you don't need to install anything extra).
    */

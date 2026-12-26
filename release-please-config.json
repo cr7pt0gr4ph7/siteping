@@ -69,6 +69,11 @@
       "component": "integration-issues",
       "bump-minor-pre-major": true
     },
+    "packages/screenshot-tabcapture": {
+      "release-type": "node",
+      "component": "screenshot-tabcapture",
+      "bump-minor-pre-major": true
+    },
     "packages/screenshot-html2canvas": {
       "release-type": "node",
       "component": "screenshot-html2canvas",

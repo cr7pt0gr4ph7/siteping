@@ -23,6 +23,8 @@ Avec [`enableScreenshot`](/fr/docs/widget/screenshots) et son [moteur](/fr/docs/
 - **Les iframes d'une autre origine** ressortent vides ([voir plus haut](#iframes)).
 - **Certaines propriétés CSS** qu'html2canvas-pro [liste comme non prises en charge ou limitées](https://yorickshan.github.io/html2canvas-pro/features.html) : les transformations 3D (`perspective`, `preserve-3d`), `background-attachment: fixed`, une partie du masquage (`mask-mode: luminance`, `mask-composite`), les chaînes `backdrop-filter` qu'il ne sait pas exprimer, `::first-line`, `::first-letter` et `::selection`.
 
+Le moteur `tabcapture` n'a aucune de ces limites : il photographie l'onglet tel qu'affiché. Il demande au client de partager l'onglet à chaque feedback, et les téléphones et tablettes ne le prennent pas en charge.
+
 Une capture qui échoue complètement ne bloque jamais le feedback : il part sans image. Les éléments marqués `data-siteping-ignore="true"` sont exclus volontairement ([masquage des données sensibles](/fr/docs/widget/screenshots#masquer-les-données-sensibles)).
 
 ## Content Security Policy

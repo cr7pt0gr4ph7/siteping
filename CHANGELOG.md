@@ -11,6 +11,7 @@ Each published package keeps its own changelog, written by release-please:
 - [`@siteping/adapter-localstorage`](./packages/adapter-localstorage/CHANGELOG.md)
 - [`@siteping/adapter-kit`](./packages/adapter-kit/CHANGELOG.md)
 - [`@siteping/screenshot-storage`](./packages/screenshot-storage/CHANGELOG.md)
+- [`@siteping/screenshot-tabcapture`](./packages/screenshot-tabcapture/CHANGELOG.md)
 - [`@siteping/screenshot-html2canvas`](./packages/screenshot-html2canvas/CHANGELOG.md)
 - [`@siteping/integration-issues`](./packages/integration-issues/CHANGELOG.md)
 - [`@siteping/cli`](./packages/cli/CHANGELOG.md)

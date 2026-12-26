@@ -75,7 +75,8 @@
   },
   "dependencies": {
     "@medv/finder": "^4.0.2",
-    "@siteping/screenshot-html2canvas": "workspace:^"
+    "@siteping/screenshot-html2canvas": "workspace:^",
+    "@siteping/screenshot-tabcapture": "workspace:^"
   },
   "devDependencies": {
     "@siteping/adapter-localstorage": "workspace:*",

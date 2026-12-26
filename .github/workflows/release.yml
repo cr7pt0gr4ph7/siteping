@@ -49,6 +49,7 @@ jobs:
       server-release_created: ${{ steps.release.outputs['packages/server--release_created'] }}
       screenshot-storage-release_created: ${{ steps.release.outputs['packages/screenshot-storage--release_created'] }}
       integration-issues-release_created: ${{ steps.release.outputs['packages/integration-issues--release_created'] }}
+      screenshot-tabcapture-release_created: ${{ steps.release.outputs['packages/screenshot-tabcapture--release_created'] }}
       screenshot-html2canvas-release_created: ${{ steps.release.outputs['packages/screenshot-html2canvas--release_created'] }}
       dashboard-release_created: ${{ steps.release.outputs['packages/dashboard--release_created'] }}
       cli-release_created: ${{ steps.release.outputs['packages/cli--release_created'] }}
@@ -160,6 +161,7 @@ jobs:
             packages/server/dist/
             packages/screenshot-storage/dist/
             packages/integration-issues/dist/
+            packages/screenshot-tabcapture/dist/
             packages/screenshot-html2canvas/dist/
             packages/dashboard/dist/
             packages/cli/dist/
@@ -177,10 +179,10 @@ jobs:
   # release candidate never becomes what `npm install` resolves to.
   # verify-publish checks the tags too.
   #
-  # The widget goes after its screenshot engine, as adapter-prisma goes
-  # after the server: the version it pins must reach npm first.
+  # The widget goes after its two screenshot engines, as adapter-prisma goes
+  # after the server: the versions it pins must reach npm first.
   publish-widget:
-    needs: [release-please, build, publish-screenshot-html2canvas]
+    needs: [release-please, build, publish-screenshot-tabcapture, publish-screenshot-html2canvas]
     if: |
       !failure() && !cancelled() &&
       (needs.release-please.outputs.widget-release_created == 'true' ||
@@ -213,10 +215,11 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      # The widget depends on its screenshot engine through `workspace:^`,
-      # which npm cannot resolve: pin the release this commit carries.
-      - name: Pin the screenshot engine dependency
+      # The widget depends on its screenshot engines through `workspace:^`,
+      # which npm cannot resolve: pin the releases this commit carries.
+      - name: Pin the screenshot engine dependencies
         run: |
+          npm pkg set "dependencies.@siteping/screenshot-tabcapture=^$(node -p 'require("../screenshot-tabcapture/package.json").version')"
           npm pkg set "dependencies.@siteping/screenshot-html2canvas=^$(node -p 'require("../screenshot-html2canvas/package.json").version')"
         working-directory: packages/widget
 
@@ -585,6 +588,53 @@ jobs:
         run: npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
         working-directory: packages/screenshot-storage
 
+  publish-screenshot-tabcapture:
+    needs: [release-please, build]
+    if: |
+      !failure() && !cancelled() &&
+      (needs.release-please.outputs.screenshot-tabcapture-release_created == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.3.11"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-packages
+          path: packages/
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Idempotent, unlike the other publish jobs: the widget waits for
+      # this one, so a rescue run (workflow_dispatch) must not fail it over a
+      # version that is already on npm.
+      - name: Publish @siteping/screenshot-tabcapture
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "$(npm view "@siteping/screenshot-tabcapture@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "@siteping/screenshot-tabcapture@$version is already on npm, skipping"
+          else
+            npm publish --access public --provenance --tag "$(node ../../scripts/npm-dist-tag.mjs)"
+          fi
+        working-directory: packages/screenshot-tabcapture
+
   publish-screenshot-html2canvas:
     needs: [release-please, build]
     if: |
@@ -693,6 +743,7 @@ jobs:
       - publish-adapter-drizzle
       - publish-server
       - publish-screenshot-storage
+      - publish-screenshot-tabcapture
       - publish-screenshot-html2canvas
       - publish-integration-issues
     if: |

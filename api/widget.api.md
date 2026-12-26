@@ -139,6 +139,7 @@ export type ScreenshotEngineName = keyof ScreenshotEngineOptions;
 
 export interface ScreenshotEngineOptions {
     html2canvas: Html2CanvasEngineOptions;
+    tabcapture: Record<string, never>;
 }
 
 export interface ScreenshotRegion {

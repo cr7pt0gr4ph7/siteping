@@ -189,6 +189,13 @@
         "drizzle-orm",
       ],
     },
+    "packages/screenshot-tabcapture": {
+      "name": "@siteping/screenshot-tabcapture",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@siteping/core": "workspace:*",
+      },
+    },
     "packages/server": {
       "name": "@siteping/server",
       "version": "0.2.5",
@@ -208,6 +215,7 @@
       "dependencies": {
         "@medv/finder": "^4.0.2",
         "@siteping/screenshot-html2canvas": "workspace:^",
+        "@siteping/screenshot-tabcapture": "workspace:^",
       },
       "devDependencies": {
         "@siteping/adapter-localstorage": "workspace:*",
@@ -865,6 +873,8 @@
     "@siteping/screenshot-html2canvas": ["@siteping/screenshot-html2canvas@workspace:packages/screenshot-html2canvas"],
 
     "@siteping/screenshot-storage": ["@siteping/screenshot-storage@workspace:packages/screenshot-storage"],
+
+    "@siteping/screenshot-tabcapture": ["@siteping/screenshot-tabcapture@workspace:packages/screenshot-tabcapture"],
 
     "@siteping/server": ["@siteping/server@workspace:packages/server"],
 

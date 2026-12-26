@@ -39,14 +39,35 @@ type Factories = {
 
 /** Each built-in engine is a package of its own, loaded on first use. */
 const LOADERS: { [Name in ScreenshotEngineName]: () => Promise<Factories[Name]> } = {
+  tabcapture: async () => (await import("@siteping/screenshot-tabcapture")).createTabCaptureEngine,
   html2canvas: async () => (await import("@siteping/screenshot-html2canvas")).createHtml2CanvasEngine,
 };
+const loaded: Partial<Factories> = {};
 
-async function createEngine<Name extends ScreenshotEngineName>({
+async function load<Name extends ScreenshotEngineName>(name: Name): Promise<Factories[Name]> {
+  const factory: Factories[Name] = await LOADERS[name]();
+  loaded[name] = factory;
+  return factory;
+}
+
+/** Synchronous once the engine is loaded. */
+function createEngine<Name extends ScreenshotEngineName>({
   engine,
   options,
-}: BuiltInScreenshotEngine<Name>): Promise<CustomScreenshotEngine> {
-  return (await LOADERS[engine]())(options);
+}: BuiltInScreenshotEngine<Name>): CustomScreenshotEngine | Promise<CustomScreenshotEngine> {
+  const factory = loaded[engine];
+  return factory ? factory(options) : load(engine).then((create) => create(options));
+}
+
+/**
+ * Load the tab capture ahead of the submit, when it is enabled. The browser
+ * only opens its prompt right after the visitor's click on Send, which a
+ * download in between could outlast.
+ */
+export function preloadScreenshotEngines(engines: readonly ScreenshotEngine[]): void {
+  // A failed download is retried, and reported, by the capture.
+  const listed = engines.some((engine) => !isCustomEngine(engine) && engine.engine === "tabcapture");
+  if (listed && !loaded.tabcapture) load("tabcapture").catch(() => {});
 }
 
 const isWidgetElement = (node: object): boolean => isWidgetSurface(node as Node);
@@ -62,7 +83,9 @@ function ignoreElement(node: object): boolean {
 }
 
 async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<ScreenshotResult | null> {
-  const engine = isCustomEngine(resolved) ? resolved : await createEngine(resolved);
+  const created = isCustomEngine(resolved) ? resolved : createEngine(resolved);
+  // No wait without a download: the prompt only opens on the visitor's click.
+  const engine = created instanceof Promise ? await created : created;
   const result = await engine.onScreenshot({ rect, ignoreElement, isWidgetElement });
   if (!result) return null;
   const { checkScreenshotResult } = await import("./screenshot-result.js");
@@ -70,9 +93,10 @@ async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<Scr
 }
 
 /**
- * Take the screenshot with the first engine that works. One that gives
- * nothing or that fails leaves its place to the next. Null when none is left:
- * the feedback goes without an image.
+ * Take the screenshot with the first engine that works. One that isn't
+ * available here, that the visitor refuses, that gives nothing or that fails
+ * leaves its place to the next. Null when none is left: the feedback goes
+ * without an image.
  *
  * Call it from the visitor's click, with no wait in between: the first engine
  * may open a prompt that needs one.

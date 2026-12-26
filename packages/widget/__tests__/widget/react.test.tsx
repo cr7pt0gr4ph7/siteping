@@ -372,14 +372,14 @@ describe("useSiteping", () => {
     const first = vi.fn().mockResolvedValue(null);
     const second = vi.fn().mockResolvedValue({ dataUrl: "data:image/png;base64,AA" });
     const { rerender } = render(
-      <Probe config={config([{ engine: "html2canvas" }, { onScreenshot: first }, null as never])} />,
+      <Probe config={config([{ engine: "tabcapture" }, { onScreenshot: first }, null as never])} />,
     );
     const [builtIn, custom, malformed] = wiredConfig().screenshotEngine as [unknown, CustomScreenshotEngine, unknown];
-    expect(builtIn).toEqual({ engine: "html2canvas" });
+    expect(builtIn).toEqual({ engine: "tabcapture" });
     expect(malformed).toBeNull(); // left for the widget to warn about
 
     const context = { rect: new DOMRect(1, 2, 3, 4), ignoreElement: () => false, isWidgetElement: () => false };
-    rerender(<Probe config={config([{ engine: "html2canvas" }, { onScreenshot: second }])} />);
+    rerender(<Probe config={config([{ engine: "tabcapture" }, { onScreenshot: second }])} />);
     expect(await custom.onScreenshot(context)).toEqual({ dataUrl: "data:image/png;base64,AA" });
     expect(second).toHaveBeenCalledExactlyOnceWith(context);
     expect(first).not.toHaveBeenCalled();
