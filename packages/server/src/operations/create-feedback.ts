@@ -46,6 +46,7 @@ function toCreateInput(data: FeedbackPayload): FeedbackCreateInput {
     annotations: data.annotations.map(flattenAnnotation),
     screenshotDataUrl: data.screenshotDataUrl ?? null,
     screenshotRegion: data.screenshotRegion ?? null,
+    screenshotEngine: data.screenshotEngine ?? null,
     diagnostics: data.diagnostics ?? null,
   };
 }

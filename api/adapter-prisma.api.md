@@ -56,6 +56,7 @@ export interface FeedbackCreateInput {
     message: string;
     projectName: string;
     screenshotDataUrl?: null | string | undefined;
+    screenshotEngine?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
     type: FeedbackType;
@@ -99,6 +100,7 @@ export interface FeedbackRecord {
     message: string;
     projectName: string;
     resolvedAt: Date | null;
+    screenshotEngine?: null | string | undefined;
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
@@ -145,6 +147,7 @@ export interface PrismaModelDelegate {
     create(args: unknown): Promise<unknown>;
     delete(args: unknown): Promise<unknown>;
     deleteMany(args: unknown): Promise<unknown>;
+    readonly fields?: object | undefined;
     findMany(args: unknown): Promise<unknown[]>;
     findUnique(args: unknown): Promise<unknown>;
     update(args: unknown): Promise<unknown>;
@@ -163,6 +166,7 @@ export class PrismaStore implements SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     private findComment;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
+    private readonly hasScreenshotEngine;
     private readonly include;
     private inlineFallbackWarned;
     private inlineScreenshot;

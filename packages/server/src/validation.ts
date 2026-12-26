@@ -164,7 +164,7 @@ export const feedbackCreateSchema = z.object({
   // working unchanged.
   screenshotRegion: screenshotRegionSchema.nullable().optional(),
   // The engine that took the screenshot. Any name: hosts can bring their own
-  // engine. Not stored.
+  // engine.
   screenshotEngine: z.string().min(1).max(100).nullable().optional(),
   // Optional console + failed-network snapshot. The widget only attaches
   // this when `captureDiagnostics` is enabled; null + omitted are both

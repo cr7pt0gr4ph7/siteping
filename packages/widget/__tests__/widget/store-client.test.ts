@@ -393,6 +393,16 @@ describe("StoreClient", () => {
       expect(input.diagnostics).toBeNull();
     });
 
+    it("stores the screenshot's engine and returns it, null without one", async () => {
+      vi.mocked(store.createFeedback).mockImplementation(async (input) =>
+        makeFeedbackRecord({ screenshotEngine: input.screenshotEngine }),
+      );
+      const response = await client.sendFeedback({ ...samplePayload, screenshotEngine: "tabcapture" });
+      expect(vi.mocked(store.createFeedback).mock.calls[0]?.[0].screenshotEngine).toBe("tabcapture");
+      expect(response.screenshotEngine).toBe("tabcapture");
+      expect((await client.sendFeedback(samplePayload)).screenshotEngine).toBeNull();
+    });
+
     it("includes screenshotRegion in the response", async () => {
       const region = { xPct: 0.2, yPct: 0.3, wPct: 0.4, hPct: 0.1 };
       vi.mocked(store.createFeedback).mockResolvedValue(makeFeedbackRecord({ screenshotRegion: region }));

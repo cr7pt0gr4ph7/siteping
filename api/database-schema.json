@@ -10,6 +10,7 @@
       "urlPattern": {"type":"String","optional":true,"maxLength":2000},
       "screenshotUrl": {"type":"String","optional":true,"nativeType":"Text","maxLength":1500000},
       "screenshotRegion": {"type":"Json","optional":true},
+      "screenshotEngine": {"type":"String","optional":true,"maxLength":100},
       "diagnostics": {"type":"Json","optional":true},
       "viewport": {"type":"String","maxLength":50},
       "userAgent": {"type":"String","maxLength":500},

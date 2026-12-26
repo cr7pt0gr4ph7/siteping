@@ -226,12 +226,12 @@ export class LocalStorageStore implements SitepingStore {
 // shape; Dates come back as ISO strings and must be revived, and fields added
 // after the adapter's first release may be missing on records written back
 // then (0.4.3 predates `urlPattern`, `screenshotUrl`, `anchorKey`,
-// `screenshotRegion` and `diagnostics`; every release before threads lacks
-// `comments`).
+// `screenshotRegion`, `diagnostics` and `screenshotEngine`; every release
+// before threads lacks `comments`).
 // ---------------------------------------------------------------------------
 
 /** Nullable record fields that a blob written by an older release may lack. */
-type LegacyFeedbackKey = "urlPattern" | "screenshotUrl" | "screenshotRegion" | "diagnostics";
+type LegacyFeedbackKey = "urlPattern" | "screenshotUrl" | "screenshotRegion" | "screenshotEngine" | "diagnostics";
 type LegacyAnnotationKey = "anchorKey";
 
 type StoredAnnotation = Omit<Serialized<AnnotationRecord>, LegacyAnnotationKey> &
@@ -358,6 +358,7 @@ function reviveFeedback(raw: StoredFeedback): FeedbackRecord {
     urlPattern: raw.urlPattern ?? null,
     screenshotUrl: raw.screenshotUrl ?? null,
     screenshotRegion: raw.screenshotRegion ?? null,
+    screenshotEngine: raw.screenshotEngine ?? null,
     diagnostics: raw.diagnostics ?? null,
   };
 }

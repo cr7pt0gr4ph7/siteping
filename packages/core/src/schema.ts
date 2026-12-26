@@ -125,6 +125,7 @@ const _SITEPING_MODELS = {
       // The data URL itself when no `ScreenshotStorage` is plugged in.
       screenshotUrl: { type: "String", optional: true, nativeType: "Text", maxLength: 1_500_000 },
       screenshotRegion: { type: "Json", optional: true },
+      screenshotEngine: { type: "String", optional: true, maxLength: 100 },
       diagnostics: { type: "Json", optional: true },
       viewport: { type: "String", maxLength: 50 },
       userAgent: { type: "String", maxLength: 500 },

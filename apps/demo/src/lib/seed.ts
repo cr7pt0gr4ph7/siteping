@@ -286,6 +286,7 @@ export async function seedDemoStore(store: MemoryStore): Promise<void> {
       annotations: annotation ? [annotation] : [],
       screenshotDataUrl: screenshot?.dataUrl ?? null,
       screenshotRegion: screenshot?.region ?? null,
+      screenshotEngine: screenshot ? "html2canvas" : null,
       diagnostics: seed.diagnostics ?? null,
     });
     if (!created) continue;
