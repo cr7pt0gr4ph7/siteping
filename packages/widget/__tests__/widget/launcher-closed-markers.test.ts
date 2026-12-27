@@ -3,7 +3,7 @@
 import { MemoryStore } from "@siteping/adapter-memory";
 import type { FeedbackStatus, SitepingStoreConfig } from "@siteping/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mockMatchMedia } from "../helpers.js";
+import { mockMatchMedia, mockMediaQueries, PHONE_MEDIA } from "../helpers.js";
 
 // jsdom does not implement window.matchMedia — provide a stub
 mockMatchMedia(false);
@@ -126,6 +126,7 @@ describe("launcher — showClosedMarkers over a real store and real markers", ()
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     instance?.destroy();
     instance = undefined;
     for (const el of document.querySelectorAll("siteping-widget, #siteping-markers")) el.remove();
@@ -216,6 +217,82 @@ describe("launcher — showClosedMarkers over a real store and real markers", ()
 
     window.history.pushState(null, "", "/elsewhere");
     expect(highlights()).toHaveLength(0);
+  });
+
+  it.each(["panel=0", "panel%3D0"])("a deep link with %s focuses the pin and leaves the panel closed", async (flag) => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const getFeedbacks = vi.spyOn(store, "getFeedbacks");
+    window.history.replaceState(null, "", `/?siteping=${openId},${flag}`);
+    start({ deepLink: true });
+
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect((scrolled.mock.contexts[0] as HTMLElement).dataset.feedbackId).toBe(openId);
+    await settled(getFeedbacks, 1);
+    expect(shadow().querySelector(".sp-panel--open")).toBeNull();
+  });
+
+  it("a deep link with panel=1 opens the detail view, like the id alone", async () => {
+    window.history.replaceState(null, "", `/?siteping=${openId},panel=1`);
+    start({ deepLink: true });
+
+    await vi.waitFor(() => expect(shadow().querySelector(".sp-detail--visible")).not.toBeNull());
+    expect(shadow().querySelector(".sp-detail")!.textContent).toContain("feedback a");
+  });
+
+  it("false scrolls to a closed feedback's element for a deep link with panel=0", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const getFeedbacks = vi.spyOn(store, "getFeedbacks");
+    window.history.replaceState(null, "", `/?siteping=${closedId},panel=0`);
+    start({ showClosedMarkers: false, deepLink: true });
+
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+    await settled(getFeedbacks, 2);
+    expect(shadow().querySelector(".sp-panel--open")).toBeNull();
+    expect(pinIds()).toEqual([openId]);
+  });
+
+  describe("a deep link with navigate=1", () => {
+    const panelOpen = () => shadow().querySelector(".sp-panel--open") !== null;
+    afterEach(() => mockMatchMedia(false));
+
+    it.each([
+      { device: "desktop", suffix: ",navigate=1", opens: true },
+      { device: "phone", suffix: ",navigate=1", opens: false },
+      { device: "phone", suffix: ",navigate=0", opens: true },
+      { device: "phone", suffix: ",panel=1,navigate=1", opens: true },
+      { device: "desktop", suffix: ",navigate=1,panel=0", opens: false },
+    ])("$suffix on a $device: panel open = $opens", async ({ device, suffix, opens }) => {
+      if (device === "phone") mockMediaQueries(PHONE_MEDIA);
+      const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+      window.history.replaceState(null, "", `/?siteping=${openId}${suffix}`);
+      start({ deepLink: true });
+
+      await vi.waitFor(() => expect(scrolled).toHaveBeenCalled());
+      expect((scrolled.mock.contexts[0] as HTMLElement).dataset.feedbackId).toBe(openId);
+      await vi.dynamicImportSettled();
+      if (opens) await vi.waitFor(() => expect(shadow().querySelector(".sp-detail--visible")).not.toBeNull());
+      else expect(panelOpen()).toBe(false);
+      expect(highlights()).toHaveLength(1);
+    });
+
+    it.each(["desktop", "phone"])("scrolls to a closed feedback without a marker (%s)", async (device) => {
+      if (device === "phone") mockMediaQueries(PHONE_MEDIA);
+      const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+      const getFeedbacks = vi.spyOn(store, "getFeedbacks");
+      window.history.replaceState(null, "", `/?siteping=${closedId},navigate=1`);
+      start({ showClosedMarkers: false, deepLink: true });
+
+      // Its highlight, not the panel's card
+      await vi.waitFor(() => expect(scrolled).toHaveBeenCalled());
+      expect(shadow().contains(scrolled.mock.contexts[0] as Element)).toBe(false);
+      if (device === "desktop") {
+        await vi.waitFor(() => expect(shadow().querySelector(".sp-detail--visible")).not.toBeNull());
+      } else {
+        await settled(getFeedbacks, 2);
+        expect(panelOpen()).toBe(false);
+      }
+      expect(highlights()).toHaveLength(1);
+    });
   });
 
   it("false opens nothing for a deep link that matches no feedback", async () => {
