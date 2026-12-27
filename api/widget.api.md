@@ -117,8 +117,14 @@ export type SitepingClientError = SitepingAuthError | SitepingError<"SERVER" | "
 
 export type SitepingConfig = SitepingHttpConfig | SitepingStoreConfig;
 
-export interface SitepingDeepLinkOptions {
+export interface SitepingDeepLinkMethodOptions {
     param?: string | undefined;
+}
+
+export interface SitepingDeepLinkOptions {
+    fragment?: SitepingDeepLinkMethodOptions | boolean | undefined;
+    param?: string | undefined;
+    query?: SitepingDeepLinkMethodOptions | boolean | undefined;
 }
 
 export type SitepingErrorCode = "AUTH" | "NETWORK" | "SERVER" | "TIMEOUT" | "VALIDATION";
@@ -614,7 +620,6 @@ interface SitepingBaseConfig {
     enableRightClickComment?: boolean | undefined;
     enableScreenshot?: boolean | undefined;
     forceShow?: boolean | undefined;
-    fragmentLink?: SitepingDeepLinkOptions | boolean | undefined;
     getPageScope?: (() => PageScope) | undefined;
     identity?: SitepingIdentity | undefined;
     locale?: SitepingLocale | undefined;

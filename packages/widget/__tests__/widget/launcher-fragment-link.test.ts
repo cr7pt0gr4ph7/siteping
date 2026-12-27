@@ -7,7 +7,7 @@ import { mockMatchMedia, mockMediaQueries, PHONE_MEDIA } from "../helpers.js";
 
 mockMatchMedia(false);
 
-// `fragmentLink` end to end: the real launcher, panel and markers over a
+// `deepLink` through the URL's fragment, end to end: the real launcher, panel and markers over a
 // MemoryStore. Only the anchor's resolution is stubbed, which needs a layout.
 vi.mock(new URL("../../src/dom/resolver.js", import.meta.url).pathname, () => ({
   resolveAnnotation: () => ({
@@ -74,7 +74,7 @@ const highlights = () =>
   );
 const pin = (id: string) => document.querySelector(`#siteping-markers [data-feedback-id="${id}"]`);
 
-describe("launcher: fragmentLink", () => {
+describe("launcher: fragment links", () => {
   let store: MemoryStore;
   let first: string;
   let second: string;
@@ -85,7 +85,7 @@ describe("launcher: fragmentLink", () => {
   let pinScrolls: (string | undefined)[];
 
   const start = (options: Partial<Omit<SitepingStoreConfig, "endpoint">> = {}) => {
-    instance = launch({ store, projectName: "demo", forceShow: true, fragmentLink: true, ...options });
+    instance = launch({ store, projectName: "demo", forceShow: true, deepLink: { fragment: true }, ...options });
   };
   const idle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -134,26 +134,54 @@ describe("launcher: fragmentLink", () => {
 
   it("leaves the panel closed with panel=0, among other parameters and under a custom name", async () => {
     window.history.replaceState(null, "", `/#tab=2&fb=${first},panel=0`);
-    start({ fragmentLink: { param: "fb" } });
+    start({ deepLink: { fragment: { param: "fb" } } });
 
     await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
     await idle();
     expect(panelOpen()).toBe(false);
   });
 
-  it("is off by default, and doesn't enable the query parameter", async () => {
-    window.history.replaceState(null, "", `/#siteping=${first}`);
-    start({ fragmentLink: undefined, deepLink: true });
-    await vi.waitFor(() => expect(pin(first)).not.toBeNull());
-    await idle();
-    expect(pinScrolls).toEqual([]);
-    instance?.destroy();
-
-    window.history.replaceState(null, "", `/?siteping=${first}`);
-    start();
-    await vi.waitFor(() => expect(pin(first)).not.toBeNull());
-    await idle();
-    expect(pinScrolls).toEqual([]);
+  const both = { query: "siteping", fragment: "siteping" };
+  const queryOnly = { query: "siteping", fragment: null };
+  const fragmentOnly = { query: null, fragment: "siteping" };
+  it.each<[SitepingStoreConfig["deepLink"], { query: string | null; fragment: string | null }]>([
+    [true, both],
+    [{}, both],
+    [{ param: "siteping" }, both],
+    [{ query: true, fragment: true, param: "siteping" }, both],
+    [{ query: { param: "siteping" }, fragment: { param: "siteping" } }, both],
+    [{ fragment: false }, queryOnly],
+    [{ query: true }, queryOnly],
+    [{ query: true, fragment: false }, queryOnly],
+    [{ query: false }, fragmentOnly],
+    [{ fragment: true }, fragmentOnly],
+    [{ query: false, fragment: true }, fragmentOnly],
+    [{ param: "fb" }, { query: "fb", fragment: "fb" }],
+    [
+      { param: "fb", query: {}, fragment: { param: "f" } },
+      { query: "fb", fragment: "f" },
+    ],
+    [{ query: { param: "q" } }, { query: "q", fragment: null }],
+    [undefined, { query: null, fragment: null }],
+    [false, { query: null, fragment: null }],
+    [
+      { query: false, fragment: false },
+      { query: null, fragment: null },
+    ],
+  ])("deepLink: %j reads %j", async (deepLink, params) => {
+    for (const [sign, param] of [
+      ["?", params.query],
+      ["#", params.fragment],
+    ] as const) {
+      pinScrolls = [];
+      window.history.replaceState(null, "", `/${sign}${param ?? "siteping"}=${first},panel=0`);
+      start({ deepLink });
+      await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+      await idle();
+      expect(pinScrolls).toEqual(param ? [first] : []);
+      instance?.destroy();
+      for (const el of document.querySelectorAll("siteping-widget, #siteping-markers")) el.remove();
+    }
   });
 
   it("wins over the query's link", async () => {

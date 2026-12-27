@@ -1473,7 +1473,7 @@ test.describe("Go to annotation", () => {
     await page.evaluate(async (projectName) => {
       (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
       const { initSiteping } = await import("/widget.js" as string);
-      initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, fragmentLink: true });
+      initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, deepLink: { fragment: true } });
     }, project);
     const pin = page.locator("#siteping-markers [data-feedback-id]");
     await expect(pin).toBeVisible();
@@ -1508,7 +1508,7 @@ test.describe("Go to annotation", () => {
     await page.evaluate(async (projectName) => {
       (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
       const { initSiteping } = await import("/widget.js" as string);
-      initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, fragmentLink: true });
+      initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, deepLink: { fragment: true } });
     }, project);
     const pin = page.locator("#siteping-markers [data-feedback-id]");
     await expect(pin).toBeVisible();

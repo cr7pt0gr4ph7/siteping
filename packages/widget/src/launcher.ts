@@ -132,27 +132,30 @@ function isLocalPage(): boolean {
   return host === "" || host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
 }
 
-interface NormalisedDeepLink {
+interface NormalisedLink {
   enabled: boolean;
   param: string;
 }
 
 /**
- * Resolve `SitepingConfig.deepLink` or `fragmentLink` into a normalised shape.
+ * Resolve `SitepingConfig.deepLink` into its two methods.
  *
- * - `undefined` / `false` → disabled, no URL parsing.
- * - `true` → enabled with default param name `siteping`.
- * - object → enabled with optional custom param name. A bare empty object
- *   `{}` falls back to the default param so callers never need to repeat it.
+ * - `undefined` / `false` → both disabled, no URL parsing.
+ * - `true` → both enabled, with the default param name `siteping`.
+ * - object → a method left out is enabled unless the other one is explicitly.
  */
-function normaliseDeepLinkOptions(value: SitepingConfig["deepLink"]): NormalisedDeepLink {
-  if (value === undefined || value === false) return { enabled: false, param: "siteping" };
-  if (value === true) return { enabled: true, param: "siteping" };
-  return { enabled: true, param: value.param ?? "siteping" };
+function normaliseDeepLinkOptions(value: SitepingConfig["deepLink"]): Record<"query" | "fragment", NormalisedLink> {
+  const { param = "siteping", query, fragment } = typeof value === "object" ? value : {};
+  const byDefault = !!value && !query && !fragment;
+  const resolve = (method: typeof query): NormalisedLink => ({
+    enabled: method === undefined ? byDefault : !!method,
+    param: (typeof method === "object" && method.param) || param,
+  });
+  return { query: resolve(query), fragment: resolve(fragment) };
 }
 
 /** The link value under `param` in a query string or fragment, empty when absent or disabled. */
-function readLink(params: string, { enabled, param }: NormalisedDeepLink): string {
+function readLink(params: string, { enabled, param }: NormalisedLink): string {
   return (enabled && new URLSearchParams(params).get(param)) || "";
 }
 
@@ -695,8 +698,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // Likewise `showClosedMarkers: false` asks for the open statuses only.
   const initialScope = getScope();
   const initialOptions = markerQuery(initialScope, markerFilter);
-  const deepLinkOpts = normaliseDeepLinkOptions(config.deepLink);
-  const fragmentLinkOpts = normaliseDeepLinkOptions(config.fragmentLink);
+  const { query: queryLinkOpts, fragment: fragmentLinkOpts } = normaliseDeepLinkOptions(config.deepLink);
   const readFragmentLink = (): string => readLink(window.location.hash.slice(1), fragmentLinkOpts);
 
   // The last fragment link followed, and whether it was then dropped from the URL
@@ -715,7 +717,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
   };
 
   /**
-   * Focus the feedback of a `deepLink` or `fragmentLink` value: `<id>`, or
+   * Focus the feedback of a `deepLink` value: `<id>`, or
    * `<id>,panel=0` to leave the panel closed. `<id>,navigate=1` acts as "Go
    * to annotation" does: the panel shows on desktop, but not on phones, where
    * its sheet would cover the page, and closes if it was open. An explicit
@@ -819,7 +821,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
       markers.render(pageMarkers(feedbacks, initialScope, markerFilter));
       // Apply deeplink focus once markers exist; the fragment names the more
       // specific target when the URL holds both links.
-      followLink(readFragmentLink() || readLink(window.location.search, deepLinkOpts));
+      followLink(readFragmentLink() || readLink(window.location.search, queryLinkOpts));
     })
     .catch((err) => {
       log("Failed to load initial markers:", err);
@@ -890,9 +892,9 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // mounted. We patch the History API (SPA routers call pushState/replaceState
   // rather than triggering popstate) and listen for popstate/hashchange, then
   // re-fetch only when the scope key actually changes. This re-fetches data
-  // only — it deliberately does NOT re-focus/re-scroll (deep-link focus stays
-  // initial-load only; see `deepLink`), except to a feedback the new URL's
-  // fragment names (see `fragmentLink`). Opt out with `watchNavigation: false`.
+  // only — it deliberately does NOT re-focus/re-scroll (a query link is
+  // followed on the initial load only; see `deepLink`), except to a feedback
+  // the new URL's fragment names. Opt out with `watchNavigation: false`.
   let teardownNavigation: (() => void) | null = null;
   if (config.watchNavigation !== false && typeof window !== "undefined" && typeof history !== "undefined") {
     const scopeKey = (s: PageScope): string => `${s.url}\n${s.urlPattern ?? ""}`;
