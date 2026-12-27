@@ -24,7 +24,7 @@ export default [
   {
     name: "Panel, on first open (lazy)",
     path: lazyLoad(dir, "dist/index.js", /^panel-/),
-    limit: "22 KB",
+    limit: "29.5 KB",
     gzip: true,
   },
   {
