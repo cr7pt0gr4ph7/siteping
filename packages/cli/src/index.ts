@@ -5,6 +5,7 @@ import { addLoginCommands } from "./commands/login.js";
 import { addReadCommands } from "./commands/read.js";
 import { statusCommand } from "./commands/status.js";
 import { syncCommand } from "./commands/sync.js";
+import { addWriteCommands } from "./commands/write.js";
 import { addGlobalOptions } from "./feedback/options.js";
 
 const program = new Command()
@@ -47,6 +48,7 @@ program
 addGlobalOptions(program);
 addLoginCommands(program);
 addReadCommands(program);
+addWriteCommands(program);
 
 // `siteping list | head` closes the pipe early: that is no failure.
 process.stdout.on("error", (error: NodeJS.ErrnoException) => {
