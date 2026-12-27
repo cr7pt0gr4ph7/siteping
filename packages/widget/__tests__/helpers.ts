@@ -130,9 +130,3 @@ export function mockVisualViewport() {
     },
   };
 }
-
-/** Where the comment popup's card is placed: `transform` carries its position. */
-export function cardPosition(card: HTMLElement): { left: string; top: string } {
-  const [, left = "", top = ""] = /^translate\((\S+), (\S+)\)/.exec(card.style.transform) ?? [];
-  return { left, top };
-}

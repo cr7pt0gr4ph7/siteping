@@ -5,14 +5,7 @@ import { POPUP_HIDE_TRANSITION_MS } from "../../src/constants.js";
 import { createT, type TFunction, type Translations } from "../../src/i18n/index.js";
 import { Popup } from "../../src/popup.js";
 import { buildThemeColors } from "../../src/styles/theme.js";
-import {
-  cardPosition,
-  FINE_HOVER_MEDIA,
-  mockMatchMedia,
-  mockMediaQueries,
-  mockVisualViewport,
-  PHONE_MEDIA,
-} from "../helpers.js";
+import { FINE_HOVER_MEDIA, mockMatchMedia, mockMediaQueries, mockVisualViewport, PHONE_MEDIA } from "../helpers.js";
 
 // jsdom does not implement window.matchMedia — provide a stub
 Object.defineProperty(window, "matchMedia", {
@@ -143,8 +136,8 @@ describe("Popup", () => {
       popup.show(makeBounds({ bottom: 200, left: 150 }));
 
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-      expect(cardPosition(dialog).top).toBe("208px"); // bottom + 8
-      expect(cardPosition(dialog).left).toBe("150px");
+      expect(dialog.style.top).toBe("208px"); // bottom + 8
+      expect(dialog.style.left).toBe("150px");
     });
 
     it("flips up when not enough vertical space below", () => {
@@ -155,7 +148,7 @@ describe("Popup", () => {
 
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
       // Should flip up: top = rectTop - 280 - 8 = 500 - 288 = 212
-      expect(cardPosition(dialog).top).toBe("212px");
+      expect(dialog.style.top).toBe("212px");
     });
 
     it("clamps to viewport bottom when rect is too tall to fit popup above or below", () => {
@@ -166,7 +159,7 @@ describe("Popup", () => {
 
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
       // top = innerHeight - popupH - 8 = 768 - 280 - 8 = 480
-      expect(cardPosition(dialog).top).toBe("480px");
+      expect(dialog.style.top).toBe("480px");
     });
 
     it("keeps clear of reserved viewport bands, such as the annotation toolbar", () => {
@@ -175,7 +168,7 @@ describe("Popup", () => {
 
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
       // Clamped inside the band instead: 768 - 8 - 280 = 480
-      expect(cardPosition(dialog).top).toBe("480px");
+      expect(dialog.style.top).toBe("480px");
     });
 
     it("caps its height and scrolls when taller than the usable band, then resets on the next show", () => {
@@ -184,7 +177,7 @@ describe("Popup", () => {
       popup.show(makeBounds({ top: 450, bottom: 500 }), undefined, { top: 400, bottom: 200 });
 
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-      expect(cardPosition(dialog).top).toBe("408px");
+      expect(dialog.style.top).toBe("408px");
       expect(dialog.style.overflowY).toBe("auto");
       // The 16px vertical padding is excluded from the content-box cap (the card has no border).
       expect(dialog.style.maxHeight).toBe(`${152 - 32}px`);
@@ -858,7 +851,7 @@ describe("Popup", () => {
 
       const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
       // Should flip: left = right - 300 = 950 - 300 = 650
-      expect(Number.parseInt(cardPosition(dialog).left, 10)).toBeLessThan(900);
+      expect(Number.parseInt(dialog.style.left, 10)).toBeLessThan(900);
     });
   });
 
@@ -1616,7 +1609,7 @@ describe("Popup on phones", () => {
     expect(el.style.width).toBe("300px");
     expect(el.style.right).toBe("");
     expect(el.style.bottom).toBe("");
-    expect(cardPosition(el).top).toBe("158px");
+    expect(el.style.top).toBe("158px");
     expect(el.style.padding).toBe("16px");
     expect(popup.sheetTop).toBeNull();
     // Still a touch screen: finger-sized actions and 16px text
@@ -1647,7 +1640,7 @@ describe("Popup placement", () => {
     Object.defineProperty(el, "offsetHeight", { value: 300, configurable: true });
     // Below: 558 + 300 > 768 - 8 → flips above: 500 - 8 - 300
     void popup.show(makeBounds({ top: 500, bottom: 550 }));
-    expect(cardPosition(el).top).toBe("192px");
+    expect(el.style.top).toBe("192px");
     // It fits the viewport, so no height cap
     expect(el.style.maxHeight).toBe("");
   });
@@ -1681,9 +1674,10 @@ describe("Popup dragging", () => {
     target.dispatchEvent(event);
     return event;
   };
+  /** Where the card shows: its position, plus the `translate` that moves it during a drag. */
   const position = () => {
-    const { left, top } = cardPosition(el);
-    return [left, top];
+    const [x = 0, y = 0] = (el.style.translate || "0 0").split(" ").map(Number.parseFloat);
+    return [`${Number.parseFloat(el.style.left) + x}px`, `${Number.parseFloat(el.style.top) + y}px`];
   };
 
   it("follows the pointer from its background, until the release", () => {
@@ -1730,15 +1724,12 @@ describe("Popup dragging", () => {
     expect(el.style.background).toBe(background);
 
     fire("pointermove", el, 310, 265);
-    expect([el.style.left, el.style.top]).toEqual(["0px", "0px"]);
-    expect(el.style.transform).toBe("translate(300px, 258px) scale(1)");
-    // A transitioned transform would trail behind the pointer
-    expect(el.style.transition).toBe("none");
+    expect([el.style.left, el.style.top, el.style.translate]).toEqual(["100px", "158px", "200px 100px"]);
     expect(el.style.backdropFilter).toBe("none");
     expect(el.style.background).not.toBe(background);
 
     fire("pointerup", el, 310, 265);
-    expect(position()).toEqual(["300px", "258px"]);
+    expect([el.style.left, el.style.top, el.style.translate]).toEqual(["300px", "258px", ""]);
     expect(el.style.backdropFilter).toContain("blur");
     expect(el.style.background).toBe(background);
   });
@@ -1786,6 +1777,6 @@ describe("Popup dragging", () => {
     fire("pointerdown", el, 110, 700);
     expect(el.style.cursor).toBe("");
     fire("pointermove", el, 310, 265);
-    expect(el.style.transform).toBe("translateY(100%)");
+    expect([el.style.left, el.style.top, el.style.translate || ""]).toEqual(["0px", "auto", ""]);
   });
 });

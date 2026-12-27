@@ -5,7 +5,7 @@ import { POPUP_HIDE_TRANSITION_MS } from "../../src/constants.js";
 import { EventBus, type WidgetEvents } from "../../src/events.js";
 import { createT } from "../../src/i18n/index.js";
 import { buildThemeColors } from "../../src/styles/theme.js";
-import { cardPosition, createShadowRoot, mockMatchMedia } from "../helpers.js";
+import { createShadowRoot, mockMatchMedia } from "../helpers.js";
 
 mockMatchMedia(false);
 
@@ -217,7 +217,7 @@ describe("draw flow — popup re-entry guards (#196, real Popup)", () => {
         const dialog = findDialog();
         expect(dialog.style.display).toBe("block");
         // The new session's popup, under the second rectangle (bottom 400 + 8), not the first one left open
-        expect(cardPosition(dialog).top).toBe("408px");
+        expect(dialog.style.top).toBe("408px");
         expect(dialog.querySelector("textarea")!.disabled).toBe(false);
         expect(annotator.isBusy).toBe(true);
       },
