@@ -9,10 +9,12 @@ Runtime exports (ESM and CJS):
 - `CLOSED_FEEDBACK_STATUSES: object`
 - `COMMENT_AUTHOR_ROLES: object`
 - `CONSOLE_DIAGNOSTIC_LEVELS: object`
+- `DEFAULT_MAX_CONTEXT_BYTES: number`
 - `DEFAULT_PAGE_LIMIT: number`
 - `FEEDBACK_STATUSES: object`
 - `FEEDBACK_TYPES: object`
 - `MAX_COMMENTS_PER_FEEDBACK: number`
+- `MAX_CONTEXT_DEPTH: number`
 - `MAX_PAGE_LIMIT: number`
 - `OPEN_FEEDBACK_STATUSES: object`
 - `StoreDuplicateError: function`
@@ -26,6 +28,7 @@ Runtime exports (ESM and CJS):
 - `buildFeedbackRecord: function`
 - `clampPagination: function`
 - `createCollectionStore: function`
+- `createContextGuard: function`
 - `flattenAnnotation: function`
 - `isClosedStatus: function`
 - `isStoreDuplicate: function`
@@ -180,6 +183,8 @@ export interface ConsoleDiagnosticEntry {
 
 export type ConsoleDiagnosticLevel = (typeof CONSOLE_DIAGNOSTIC_LEVELS)[number];
 
+export const DEFAULT_MAX_CONTEXT_BYTES: number;
+
 export const DEFAULT_PAGE_LIMIT = 50;
 
 export interface DiagnosticsSnapshot {
@@ -200,6 +205,10 @@ export const FEEDBACK_TYPES: readonly [
     "bug",
     "other"
 ];
+
+export type FeedbackContext = {
+    [key: string]: JsonValue;
+};
 
 export interface FeedbackCreateInput {
     annotations: AnnotationCreateInput[];
@@ -325,7 +334,13 @@ export interface FilterResult {
     total: number;
 }
 
+export type JsonValue = JsonValue[] | boolean | null | number | string | {
+    [key: string]: JsonValue;
+};
+
 export const MAX_COMMENTS_PER_FEEDBACK = 100;
+
+export const MAX_CONTEXT_DEPTH = 64;
 
 export const MAX_PAGE_LIMIT = 100;
 
@@ -450,6 +465,8 @@ export function createCollectionStore(backend: CollectionStoreBackend & {
 
 export function createCollectionStore(backend: CollectionStoreBackend): CollectionStore & Required<Pick<SitepingStore, "createFeedbackIfAbsent">>;
 
+export function createContextGuard(maxContextBytes?: number): (context: FeedbackContext | null | undefined) => void;
+
 export function flattenAnnotation(ann: AnnotationPayload): AnnotationCreateInput;
 
 export function isClosedStatus(status: FeedbackStatus): status is ClosedFeedbackStatus;
@@ -483,14 +500,6 @@ type CodedError<C extends string = string> = {
 interface CommentPermissions {
     canDelete: boolean;
 }
-
-type FeedbackContext = {
-    [key: string]: JsonValue;
-};
-
-type JsonValue = JsonValue[] | boolean | null | number | string | {
-    [key: string]: JsonValue;
-};
 
 type Prettify<T> = {
     [K in keyof T]: T[K];
