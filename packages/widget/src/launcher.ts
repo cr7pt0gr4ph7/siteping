@@ -1095,6 +1095,14 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
         closeModal(null);
         return;
       }
+      // From a field only: a focused button keeps its own Enter.
+      if (ke.key === "Enter" && ke.target instanceof HTMLInputElement) {
+        ke.preventDefault();
+        // Not the Enter still held from sending the popup, nor the one that
+        // picks an IME candidate (Safari reports that one as keyCode 229 only).
+        if (!ke.repeat && !ke.isComposing && ke.keyCode !== 229) submitBtn.click();
+        return;
+      }
       if (ke.key === "Tab") {
         const focusableEls = Array.from(modal.querySelectorAll<HTMLElement>(focusableSelectors));
         if (focusableEls.length === 0) return;

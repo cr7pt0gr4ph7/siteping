@@ -1073,6 +1073,59 @@ describe("launcher — annotation:complete integration", () => {
       instance.destroy();
     });
 
+    it("Enter in a field submits, and marks the fields it rejects", async () => {
+      mockGetIdentity.mockReturnValue(null);
+      mockSendFeedback.mockResolvedValue(makeFeedbackResponse({ id: "fb-enter" }));
+      const instance = launch(defaultConfig());
+      capturedBus!.emit("annotation:complete", makeAnnotationCompleteData());
+
+      const { nameInput, emailInput } = await getIdentityModal();
+      const enter = (input: HTMLInputElement) =>
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+
+      nameInput.value = "Alice";
+      enter(nameInput);
+      expect(nameInput.getAttribute("aria-invalid")).toBe("false");
+      expect(emailInput.getAttribute("aria-invalid")).toBe("true");
+
+      emailInput.value = "alice@example.com";
+      enter(emailInput);
+      await vi.waitFor(() => expect(mockSendFeedback).toHaveBeenCalledOnce(), { timeout: 1500 });
+      expect(mockSendFeedback.mock.calls[0]![0].authorName).toBe("Alice");
+
+      instance.destroy();
+    });
+
+    it.each([
+      ["is held down", { repeat: true }],
+      ["picks an IME candidate", { isComposing: true }],
+      ["picks an IME candidate in Safari", { keyCode: 229 }],
+    ])("does not submit when Enter %s", async (_case, init) => {
+      mockGetIdentity.mockReturnValue(null);
+      const instance = launch(defaultConfig());
+      capturedBus!.emit("annotation:complete", makeAnnotationCompleteData());
+
+      const { nameInput, modal } = await getIdentityModal();
+      nameInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...init }));
+      expect(modal.classList.contains("sp-identity--submitted")).toBe(false);
+
+      instance.destroy();
+    });
+
+    it("leaves Enter on Cancel to the button", async () => {
+      mockGetIdentity.mockReturnValue(null);
+      const instance = launch(defaultConfig());
+      capturedBus!.emit("annotation:complete", makeAnnotationCompleteData());
+
+      const { cancelBtn, modal } = await getIdentityModal();
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      cancelBtn.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(modal.classList.contains("sp-identity--submitted")).toBe(false);
+
+      instance.destroy();
+    });
+
     it("Escape key closes modal and aborts submission", async () => {
       mockGetIdentity.mockReturnValue(null);
       const instance = launch(defaultConfig());
