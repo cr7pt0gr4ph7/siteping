@@ -1223,14 +1223,19 @@ export class Panel {
 
   /**
    * Whether the host lets "Go to annotation" navigate to `feedback`'s page.
-   * The URL is visitor input, so anything but http(s) is refused before the
-   * host sees it: its router may well assign it to `location`.
+   * The URL is visitor input, so anything but http(s), or with credentials,
+   * is refused before the host sees it: its router may well assign it to
+   * `location`. Another site takes a function that allows it, not just `true`.
    */
   private canNavigateTo({ url, id: feedbackId }: FeedbackResponse): boolean {
-    if (!url.trim() || !safeHref(url)?.startsWith("http")) return false;
+    const href = url.trim() && safeHref(url);
+    if (!href) return false;
+    const { protocol, username, password, origin } = new URL(href);
+    if (!protocol.startsWith("http") || username || password) return false;
     try {
       const allowed = this.pageNavigation.canNavigateToPage;
-      return Boolean(typeof allowed === "function" ? allowed({ url, feedbackId }) : allowed);
+      if (typeof allowed === "function") return Boolean(allowed({ url, feedbackId }));
+      return Boolean(allowed) && origin === window.location.origin;
     } catch (error) {
       this.reportActionError(error);
       return false;

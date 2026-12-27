@@ -139,7 +139,7 @@ Sans `navigateToPage`, le bouton recharge entièrement la page cible. Pour y ouv
 
 Sans `deepLink`, le bouton ouvre seulement la page. Votre propre `navigateToPage` décide pour elle-même : ajoutez le lien à l'URL, comme ci-dessus.
 
-> Les URL des feedbacks viennent de la personne qui les a envoyés. Le widget ne navigue jamais vers une URL qui n'est pas en http(s) une fois résolue par rapport à la page, et ne la transmet pas à vos fonctions, mais une URL absolue peut toujours mener à un autre site. Si n'importe qui peut envoyer un feedback, préférez à `true` une fonction qui vérifie la cible.
+> Les URL des feedbacks viennent de la personne qui les a envoyés. Le widget ne navigue jamais vers une URL qui n'est pas en http(s) une fois résolue par rapport à la page, ou qui contient un nom d'utilisateur ou un mot de passe, et ne la transmet pas à vos fonctions. `true` refuse aussi les autres origines. Une fonction peut les autoriser, elle doit donc vérifier la cible : une URL comme `//example.com` commence par `/` mais mène à un autre site.
 
 Avec `useSiteping`, les deux options suivent les rendus. Une erreur levée par l'une de ces fonctions est journalisée et transmise à `onError`, comme celle d'une [action du panneau](/fr/docs/widget/panel-actions#erreurs).
 

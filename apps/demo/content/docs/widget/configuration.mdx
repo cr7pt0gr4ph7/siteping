@@ -139,7 +139,7 @@ Without `navigateToPage`, the button does a full page load. To also open the fee
 
 Without `deepLink`, the button only opens the page. Your own `navigateToPage` decides for itself: add the link to the URL, as above.
 
-> Feedback URLs come from whoever sent the feedback. The widget never navigates to one that isn't http(s) once resolved against the page, nor passes it to your functions, but an absolute URL can still lead to another site. If anyone can send feedback, prefer a function that checks the target over `true`.
+> Feedback URLs come from whoever sent the feedback. The widget never navigates to one that isn't http(s) once resolved against the page, or that holds a username or password, nor passes it to your functions. `true` also refuses other origins. A function may allow them, so it has to check the target: a URL like `//example.com` starts with `/` but leads to another site.
 
 With `useSiteping`, both options follow re-renders. An error thrown by either function is logged and goes to `onError`, like a [panel action's](/docs/widget/panel-actions#errors).
 

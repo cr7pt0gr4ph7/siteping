@@ -1978,14 +1978,33 @@ describe("Panel", () => {
         expect(navigateToPage).not.toHaveBeenCalled();
       });
 
-      it.each(["", "  ", "javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,x", "mailto:a@b.c"])(
-        "never offers %j, nor hands it to the host",
+      it.each([
+        "",
+        "  ",
+        "javascript:alert(1)",
+        " JaVaScRiPt:alert(1)",
+        "data:text/html,x",
+        "mailto:a@b.c",
+        "https://user:pw@example.com/",
+        "//user@example.com/",
+      ])("never offers %j, nor hands it to the host", async (url) => {
+        const canNavigateToPage = vi.fn(() => true);
+        expect(await openDetail(url, { canNavigateToPage })).toBeNull();
+        expect(canNavigateToPage).not.toHaveBeenCalled();
+      });
+
+      it.each(["https://example.com/pricing", "//example.com/pricing", "/\\example.com/pricing"])(
+        "leaves for another site only if a function allows it: %s",
         async (url) => {
-          const canNavigateToPage = vi.fn(() => true);
-          expect(await openDetail(url, { canNavigateToPage })).toBeNull();
-          expect(canNavigateToPage).not.toHaveBeenCalled();
+          expect(await openDetail(url, { canNavigateToPage: true })).toBeNull();
+          expect(await openDetail(url, { canNavigateToPage: () => true })).not.toBeNull();
         },
       );
+
+      it("allows an absolute URL on the current origin with true", async () => {
+        const url = `${window.location.origin}/pricing`;
+        expect(await openDetail(url, { canNavigateToPage: true })).not.toBeNull();
+      });
 
       it("reports a canNavigateToPage that throws and hides the button", async () => {
         const onActionError = vi.fn();

@@ -278,12 +278,14 @@ export interface SitepingBaseConfig {
    * - `false` (default): no navigation. The button only shows for the current
    *   page's feedback, or, under `scopeAnnotationsByUrl: false`, for every
    *   feedback, whose anchor it then looks for on the current page.
-   * - `true`: every annotation with a non-empty URL can be navigated to.
+   * - `true`: every annotation with a non-empty URL on the current origin can
+   *   be navigated to.
+   * - function: also asked about URLs on another origin, which it may allow.
    *
    * Feedback is visitor input: a URL that isn't http(s) once resolved against
-   * the page (`javascript:`, `data:`…) is never navigated to, nor passed to
-   * the function. An absolute URL may still point to another site: use a
-   * function to restrict the targets.
+   * the page (`javascript:`, `data:`…), or that holds a username or password,
+   * is never navigated to, nor passed to the function. A function has to rule
+   * out other sites itself: `//example.com` starts with a `/` too.
    */
   canNavigateToPage?: boolean | ((options: { url: string; feedbackId: string }) => boolean) | undefined;
   /**
