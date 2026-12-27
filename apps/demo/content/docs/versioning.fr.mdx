@@ -116,6 +116,8 @@ Le minimum navigateurs découle de ce qui est livré : les styles du dashboard u
 
 Une déclaration marquée `@experimental` dans sa TSDoc — et signalée comme expérimentale dans cette documentation — est hors de la promesse : elle peut changer ou disparaître dans une mineure, jusqu'à ce qu'une release la promeuve et le dise dans son changelog. Une fonctionnalité qui se stabilise encore sort ainsi plutôt que d'être figée trop tôt.
 
+Expérimental aujourd'hui : les [commandes de feedback de `@siteping/cli`](/fr/docs/cli#traiter-les-feedbacks) (`login`, `logout`, `list`, `urls`, `show`, `thread`, `resolve`, `reopen`, `comment` et `mcp`), avec leurs options, leur sortie, la connexion enregistrée et les outils MCP.
+
 ## Les dépréciations
 
 Une API couverte est dépréciée dans une mineure : `@deprecated` dans sa TSDoc nomme son remplaçant, et, là où elle est atteignable à l'exécution — une option, une méthode —, un avertissement unique dans la console le signale dans les builds de développement, jamais en production. Elle continue de fonctionner jusqu'à la fin de la version majeure et disparaît dans la suivante, listée dans le guide de migration de celle-ci.
@@ -129,7 +131,7 @@ Une API couverte est dépréciée dans une mineure : `@deprecated` dans sa TSDoc
 - Le code généré par `init`, une fois écrit dans votre projet.
 - Les index de base de données : voir [Le schéma de base de données](#le-schéma-de-base-de-données).
 - Les résumés, descriptions et exemples de `@siteping/server/openapi.json`.
-- Tout ce qui est marqué `@experimental`.
+- Tout ce qui est marqué `@experimental`, ou listé sous [Les API expérimentales](#les-api-expérimentales).
 
 ## Les packages encore en 0.x
 

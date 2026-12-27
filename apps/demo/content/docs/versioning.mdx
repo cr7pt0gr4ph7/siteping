@@ -116,6 +116,8 @@ The browser floor comes from what ships: the dashboard's styles use `color-mix()
 
 A declaration marked `@experimental` in its TSDoc — and flagged as experimental in these docs — is outside the promise: it may change or disappear in a minor, until a release promotes it and says so in its changelog. A feature still settling ships that way rather than freezing too early.
 
+Experimental today: the [feedback commands of `@siteping/cli`](/docs/cli#handle-feedback) (`login`, `logout`, `list`, `urls`, `show`, `thread`, `resolve`, `reopen`, `comment` and `mcp`), with their options, output, saved login and MCP tools.
+
 ## Deprecations
 
 A covered API is deprecated in a minor: `@deprecated` in its TSDoc names the replacement, and, where it is reachable at runtime — an option, a method — a one-time console warning says so in development builds, never in production. It keeps working for the rest of the major and is removed in the next one, listed in that major's upgrade guide.
@@ -129,7 +131,7 @@ A covered API is deprecated in a minor: `@deprecated` in its TSDoc names the rep
 - Code `init` generated, once written to your project.
 - Database indexes: see [The database schema](#the-database-schema).
 - The summaries, descriptions and examples of `@siteping/server/openapi.json`.
-- Anything marked `@experimental`.
+- Anything marked `@experimental`, or listed under [Experimental APIs](#experimental-apis).
 
 ## Packages still on 0.x
 

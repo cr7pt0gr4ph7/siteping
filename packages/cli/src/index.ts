@@ -14,6 +14,8 @@ const program = new Command()
   .description("Set up Siteping in your project, and handle its feedback")
   .version("0.6.2"); // x-release-please-version
 
+program.commandsGroup("Setup:");
+
 program
   .command("init")
   .description("Set up the Prisma schema and API route in your project")
@@ -47,6 +49,8 @@ program
   );
 
 addGlobalOptions(program);
+// Outside the 1.x promise, see "Experimental APIs" in the versioning docs.
+program.commandsGroup("Feedback (experimental, may change in a minor release):");
 addLoginCommands(program);
 addReadCommands(program);
 addWriteCommands(program);
