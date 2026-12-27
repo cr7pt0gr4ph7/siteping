@@ -70,6 +70,27 @@ describe("createSitepingHandler — beforeCreate and presentFeedback", () => {
     expect(authorizedProjects).toEqual(["server-project"]);
   });
 
+  it("lets beforeCreate validate the context, strip its fields and add its own, before the store's limit applies", async () => {
+    const store = new MemoryStore({ maxContextBytes: 100 });
+    const handler = createSitepingHandler({
+      store,
+      access: sessionAccess,
+      beforeCreate: (input) => {
+        const version = input.context?.version;
+        return { ...input, context: { release: "2026-10", ...(typeof version === "string" ? { version } : {}) } };
+      },
+    });
+    const stored = async (clientId: string, context?: unknown) =>
+      (await createFeedback(handler, { ...validPayloadNoAnnotations, clientId, context })).context;
+
+    expect(await stored("a", { version: "4.2.0", admin: true, log: "x".repeat(1000) })).toEqual({
+      release: "2026-10",
+      version: "4.2.0",
+    });
+    expect(await stored("b", { version: { $gt: "" } })).toEqual({ release: "2026-10" });
+    expect(await stored("c")).toEqual({ release: "2026-10" });
+  });
+
   it("answers a logged 500 and stores nothing when beforeCreate throws", async () => {
     const store = new MemoryStore();
     const logger = silentLogger();

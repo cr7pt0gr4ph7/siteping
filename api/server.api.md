@@ -72,11 +72,16 @@ export interface DiscordWebhookPayload {
     }>;
 }
 
+export type FeedbackContext = {
+    [key: string]: JsonValue;
+};
+
 export interface FeedbackCreateInput {
     annotations: AnnotationCreateInput[];
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -115,6 +120,7 @@ export interface FeedbackRecord {
     authorName: string;
     clientId: string;
     comments?: CommentRecord[] | undefined;
+    context?: FeedbackContext | null | undefined;
     createdAt: Date;
     diagnostics: DiagnosticsSnapshot | null;
     id: string;
@@ -176,7 +182,7 @@ export interface GetQueryInput {
     urlPattern?: string | undefined;
 }
 
-export const SITEPING_PROTOCOL_VERSION = 1;
+export const SITEPING_PROTOCOL_VERSION = 2;
 
 export interface ScreenshotRegion {
     hPct: number;
@@ -492,6 +498,10 @@ type FeedbackUpdateInput = {
 } | {
     resolvedAt: null;
     status: OpenFeedbackStatus;
+};
+
+type JsonValue = JsonValue[] | boolean | null | number | string | {
+    [key: string]: JsonValue;
 };
 
 interface NetworkDiagnosticEntry {

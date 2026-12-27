@@ -9,10 +9,12 @@ Runtime exports (ESM and CJS):
 - `CLOSED_FEEDBACK_STATUSES: object`
 - `COMMENT_AUTHOR_ROLES: object`
 - `CONSOLE_DIAGNOSTIC_LEVELS: object`
+- `DEFAULT_MAX_CONTEXT_BYTES: number`
 - `DEFAULT_PAGE_LIMIT: number`
 - `FEEDBACK_STATUSES: object`
 - `FEEDBACK_TYPES: object`
 - `MAX_COMMENTS_PER_FEEDBACK: number`
+- `MAX_CONTEXT_DEPTH: number`
 - `MAX_PAGE_LIMIT: number`
 - `OPEN_FEEDBACK_STATUSES: object`
 - `StoreDuplicateError: function`
@@ -26,6 +28,7 @@ Runtime exports (ESM and CJS):
 - `buildFeedbackRecord: function`
 - `clampPagination: function`
 - `createCollectionStore: function`
+- `createContextGuard: function`
 - `flattenAnnotation: function`
 - `isClosedStatus: function`
 - `isStoreDuplicate: function`
@@ -138,6 +141,7 @@ export interface CollectionStoreBackend {
     comments?: boolean | undefined;
     generateId(): string;
     load(): FeedbackRecord[] | Promise<FeedbackRecord[]>;
+    maxContextBytes?: number | undefined;
     persist(feedbacks: FeedbackRecord[]): Promise<void> | void;
 }
 
@@ -179,6 +183,8 @@ export interface ConsoleDiagnosticEntry {
 
 export type ConsoleDiagnosticLevel = (typeof CONSOLE_DIAGNOSTIC_LEVELS)[number];
 
+export const DEFAULT_MAX_CONTEXT_BYTES: number;
+
 export const DEFAULT_PAGE_LIMIT = 50;
 
 export interface DiagnosticsSnapshot {
@@ -200,11 +206,16 @@ export const FEEDBACK_TYPES: readonly [
     "other"
 ];
 
+export type FeedbackContext = {
+    [key: string]: JsonValue;
+};
+
 export interface FeedbackCreateInput {
     annotations: AnnotationCreateInput[];
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -237,6 +248,7 @@ export interface FeedbackPayload {
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -274,6 +286,7 @@ export interface FeedbackRecord {
     authorName: string;
     clientId: string;
     comments?: CommentRecord[] | undefined;
+    context?: FeedbackContext | null | undefined;
     createdAt: Date;
     diagnostics: DiagnosticsSnapshot | null;
     id: string;
@@ -321,7 +334,13 @@ export interface FilterResult {
     total: number;
 }
 
+export type JsonValue = JsonValue[] | boolean | null | number | string | {
+    [key: string]: JsonValue;
+};
+
 export const MAX_COMMENTS_PER_FEEDBACK = 100;
+
+export const MAX_CONTEXT_DEPTH = 64;
 
 export const MAX_PAGE_LIMIT = 100;
 
@@ -445,6 +464,8 @@ export function createCollectionStore(backend: CollectionStoreBackend & {
 }): CollectionStore & Required<Pick<SitepingStore, "addComment" | "addCommentIfAbsent" | "createFeedbackIfAbsent" | "deleteComment">>;
 
 export function createCollectionStore(backend: CollectionStoreBackend): CollectionStore & Required<Pick<SitepingStore, "createFeedbackIfAbsent">>;
+
+export function createContextGuard(maxContextBytes?: number): (context: FeedbackContext | null | undefined) => void;
 
 export function flattenAnnotation(ann: AnnotationPayload): AnnotationCreateInput;
 

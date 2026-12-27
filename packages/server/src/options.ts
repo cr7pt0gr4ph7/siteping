@@ -195,7 +195,9 @@ export interface SitepingHandlerBaseOptions<Principal> {
   /**
    * Rewrite the validated input before it is stored: impose the project or
    * the author from the session, redact secrets from free text, drop fields
-   * you do not keep. Runs before `access.authorize`, which sees the effective
+   * you do not keep. `input.context` holds whatever JSON object the client
+   * sent, or null: validate it, strip keys and add your own here, before the
+   * store checks its size. Runs before `access.authorize`, which sees the effective
    * `projectName`. A throw answers a logged 500 and stores nothing.
    */
   beforeCreate?(

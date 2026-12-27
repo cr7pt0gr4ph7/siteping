@@ -5,6 +5,7 @@ export type {
   CommentRecord,
   CommentResponse,
   DiagnosticsSnapshot,
+  FeedbackContext,
   FeedbackCreateInput,
   FeedbackListPermissions,
   FeedbackPermissions,

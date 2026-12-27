@@ -11,6 +11,8 @@ export {
   SitepingNetworkError,
   SitepingValidationError,
 } from "./errors.js";
+export type { FeedbackContext, JsonValue } from "./feedback-context.js";
+export { createContextGuard, DEFAULT_MAX_CONTEXT_BYTES, MAX_CONTEXT_DEPTH } from "./feedback-context.js";
 export type { FilterResult, Pagination } from "./filters.js";
 export {
   applyFeedbackFilters,
