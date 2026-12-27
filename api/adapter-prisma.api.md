@@ -128,6 +128,7 @@ export type PrismaAccessHandlerOptions<Principal extends SitepingPrincipal> = Om
 
 export interface PrismaHandlerPrismaSource {
     caseInsensitiveSearch?: boolean;
+    maxContextBytes?: number | undefined;
     prisma: SitepingPrismaClient;
     screenshotStorage?: ScreenshotStorage;
     store?: never;
@@ -137,6 +138,7 @@ export type PrismaHandlerSource = PrismaHandlerPrismaSource | PrismaHandlerStore
 
 export interface PrismaHandlerStoreSource {
     caseInsensitiveSearch?: never;
+    maxContextBytes?: never;
     prisma?: never;
     screenshotStorage?: never;
     store: SitepingStore;
@@ -147,6 +149,7 @@ export interface PrismaModelDelegate {
     create(args: unknown): Promise<unknown>;
     delete(args: unknown): Promise<unknown>;
     deleteMany(args: unknown): Promise<unknown>;
+    readonly fields?: object | undefined;
     findMany(args: unknown): Promise<unknown[]>;
     findUnique(args: unknown): Promise<unknown>;
     update(args: unknown): Promise<unknown>;
@@ -157,6 +160,7 @@ export class PrismaStore implements SitepingStore {
     readonly addComment?: (feedbackId: string, data: CommentCreateInput) => Promise<CommentRecord>;
     readonly addCommentIfAbsent?: (feedbackId: string, data: CommentCreateInput) => Promise<CommentCreateOutcome>;
     private caseInsensitiveSearch;
+    private readonly checkContext;
     createFeedback(data: FeedbackCreateInput): Promise<FeedbackRecord>;
     deleteAllFeedbacks(projectName: string): Promise<void>;
     readonly deleteComment?: (feedbackId: string, commentId: string) => Promise<void>;
@@ -165,12 +169,15 @@ export class PrismaStore implements SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     private findComment;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
+    private readonly hasContextColumn;
     private readonly include;
     private inlineFallbackWarned;
     private inlineScreenshot;
     private insertComment;
     private insertFeedback;
+    private keptContext;
     private readonly logger;
+    private missingContextColumnWarned;
     private prisma;
     private removeComment;
     private readonly screenshotStorage;
@@ -183,6 +190,7 @@ export class PrismaStore implements SitepingStore {
 export interface PrismaStoreOptions {
     caseInsensitiveSearch?: boolean;
     logger?: SitepingWarnLogger | undefined;
+    maxContextBytes?: number | undefined;
     screenshotStorage?: ScreenshotStorage | undefined;
 }
 
