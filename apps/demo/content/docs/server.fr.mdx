@@ -572,6 +572,38 @@ createSitepingHandler({
 
 Ces callbacks reçoivent `{ request, principal }` comme contexte ; `principal` vaut `null` sous la politique `apiKey`. Les hooks écrits comme méthodes de classe gardent leur `this`.
 
+### Filtrer le contexte applicatif
+
+Le `context` d'un envoi est ce que le client a bien voulu envoyer : le widget le remplit avec son option [`context`](/fr/docs/widget/configuration#contexte-applicatif), mais quiconque atteint l'endpoint peut poster n'importe quel objet JSON. Le handler vérifie seulement que c'est un objet, et le store qu'il respecte sa limite de taille. `beforeCreate` décide de ce qui est gardé ; le contexte qu'il renvoie est celui que le store vérifie et enregistre :
+
+```ts
+import * as z from "zod";
+
+// Les clés inconnues sont retirées : seules celles-ci sont enregistrées.
+const appContext = z.object({
+  version: z.string().max(50),
+  tenant: z.string().max(100).nullable().default(null),
+});
+
+createSitepingHandler({
+  store,
+  beforeCreate: (input) => ({
+    ...input,
+    context: {
+      // Un contexte invalide est écarté, le feedback est gardé.
+      ...appContext.safeParse(input.context).data,
+      // Ajouté par le serveur : le client ne peut pas le falsifier.
+      release: process.env.RELEASE ?? "dev",
+    },
+  }),
+});
+```
+
+- Renvoyez `context: null` pour n'en enregistrer aucun.
+- Préférez `safeParse` à `parse` : une exception dans `beforeCreate` répond `500`, que le widget rejoue.
+- Chaque store accepte un `maxContextBytes` : 16 Kio de JSON par défaut. Un contexte plus gros, ou imbriqué sur plus de 64 niveaux, répond `422` et rien n'est enregistré.
+- Les réponses portent le contexte enregistré à tous ceux qui peuvent lister. Retenez-le avec `presentFeedback: (feedback) => ({ ...feedback, context: null })`.
+
 Pour garder un ticket GitHub ou GitLab par feedback, fermé et rouvert avec lui, [`@siteping/integration-issues`](/fr/docs/issue-trackers) construit ces hooks pour vous.
 
 ## Référence HTTP
@@ -592,7 +624,7 @@ Un endpoint, cinq méthodes. Tous les corps sont en JSON.
 
 **Corps du DELETE :** `{ id, projectName }` pour un enregistrement, ou `{ projectName, deleteAll: true }` pour tout le projet.
 
-**Erreurs :** JSON invalide → `400 { error }` ; échec de validation → `400 { errors: [{ field, message }] }`, les 20 premiers problèmes ; corps au-delà de `maxBodyBytes` → `413` ; identifiants absents ou faux → `401` ; refus d'`authorize` ou d'un contrôle CSRF → `403` ; corps non JSON avec `access` → `415` ; id inconnu → `404` ; `clientId` appartenant à un autre projet, `clientId` de commentaire déjà utilisé sur un autre feedback, ou commentaire `client` sur un fil plein → `409 { error }` ; valeur plus longue que ce que tient le store (une colonne MySQL que `sync` n'a pas encore [élargie](/fr/docs/adapters/prisma#schéma-de-base-de-données)) → `422 { error }` ; écriture de commentaire sur un store sans commentaires → `501 { error }` ; `onDeleting` a levé → `502` ; tout le reste → `500 { error: "Internal server error" }`, ou le message que renvoie `describeError`.
+**Erreurs :** JSON invalide → `400 { error }` ; échec de validation → `400 { errors: [{ field, message }] }`, les 20 premiers problèmes ; corps au-delà de `maxBodyBytes` → `413` ; identifiants absents ou faux → `401` ; refus d'`authorize` ou d'un contrôle CSRF → `403` ; corps non JSON avec `access` → `415` ; id inconnu → `404` ; `clientId` appartenant à un autre projet, `clientId` de commentaire déjà utilisé sur un autre feedback, ou commentaire `client` sur un fil plein → `409 { error }` ; valeur plus longue que ce que tient le store (une colonne MySQL que `sync` n'a pas encore [élargie](/fr/docs/adapters/prisma#schéma-de-base-de-données)), ou `context` au-delà de sa limite → `422 { error }` ; écriture de commentaire sur un store sans commentaires → `501 { error }` ; `onDeleting` a levé → `502` ; tout le reste → `500 { error: "Internal server error" }`, ou le message que renvoie `describeError`.
 
 ### Le protocole
 
@@ -602,7 +634,7 @@ Le protocole est livré avec `@siteping/server` sous forme de document OpenAPI 3
 import spec from "@siteping/server/openapi.json" with { type: "json" };
 ```
 
-Chaque réponse de liste porte `protocol`, la version du protocole que parle le serveur (`SITEPING_PROTOCOL_VERSION`, exporté par `@siteping/server` : `1`). Elle augmente à chaque ajout sur lequel un client peut s'appuyer : un client vérifie `protocol >= N` avant d'utiliser ce que la version N a ajouté, au lieu de sonder les champs. Les serveurs qui la précèdent n'en envoient pas : lisez-le comme `0`.
+Chaque réponse de liste porte `protocol`, la version du protocole que parle le serveur (`SITEPING_PROTOCOL_VERSION`, exporté par `@siteping/server` : `2`). Elle augmente à chaque ajout sur lequel un client peut s'appuyer : un client vérifie `protocol >= N` avant d'utiliser ce que la version N a ajouté, au lieu de sonder les champs. Les serveurs qui la précèdent n'en envoient pas : lisez-le comme `0`. La version 2 a ajouté le `context` d'un feedback.
 
 Chaque réponse nomme aussi cette version dans un en-tête `X-Siteping-Protocol`, erreurs et préflights compris, et l'expose aux origines de `allowedOrigins` (`Access-Control-Expose-Headers`). Il atteint un client qui ne peut pas lister : un widget sans l'`apiKey` reçoit son `401` sur `GET` avec l'en-tête, et `OPTIONS` ne demande aucun identifiant. Un serveur ignore ce qu'il ne connaît pas (voir plus bas) : un client 1.x lit donc l'en-tête avant de s'appuyer sur un filtre ou un champ qu'une version ultérieure a ajouté, plutôt que d'en envoyer un qu'un serveur plus ancien écarterait sans rien dire. Un serveur sans l'en-tête le précède : rabattez-vous alors sur le `protocol` d'une liste.
 
@@ -613,11 +645,11 @@ Ce que la 1.x garde stable :
 - **`DELETE` porte un corps JSON.** `fetch` l'envoie et chaque runtime visé par le handler le lit, mais HTTP ne donne pas de sens défini à un tel corps, et certains proxys le suppriment — la requête répond alors `400`. Placez l'endpoint derrière un proxy qui le transmet.
 - **Trois `409`, aucun ne vaut un réessai :** un feedback dont le `clientId` est déjà utilisé par un autre projet ; un commentaire dont le `clientId` est déjà utilisé sur un autre feedback ; un commentaire `client` sur un fil qui en compte déjà 100.
 - **Les codes de statut et les formes JSON font contrat, pas les chaînes `error`.** Elles sont en anglais et informatives, et une version mineure peut en reformuler une : basez-vous sur le statut.
-- **Le widget et le dashboard 1.x demandent un serveur 1.x** — `@siteping/server` ou `@siteping/adapter-prisma`, protocole 1. Au sein de la 1.x, ils n'utilisent ce qu'une version ultérieure du protocole ajoute qu'après avoir lu `protocol` : un widget plus récent continue de fonctionner face à un serveur 1.x plus ancien.
+- **Le widget et le dashboard 1.x demandent un serveur 1.x** — `@siteping/server` ou `@siteping/adapter-prisma`, protocole 1 ou ultérieur. Au sein de la 1.x, ils n'utilisent ce qu'une version ultérieure du protocole ajoute qu'après avoir lu `protocol` : un widget plus récent continue de fonctionner face à un serveur 1.x plus ancien.
 
 ### Les limites de validation à connaître
 
-Le corps entier ≤ `maxBodyBytes` (4 Mio) · `message` ≤ 5000 caractères · `annotations` ≤ 50 par feedback · `body` d'un commentaire ≤ 5000 caractères, 100 commentaires `client` par fil (les réponses `team` ne sont pas plafonnées) · `screenshotDataUrl` ≤ 1,5 Mo, JPEG/PNG/WebP uniquement · `diagnostics` ≤ 50 entrées console + 20 réseau · `projectName` ≤ 191 caractères · `clientId` ≤ 191 caractères et doit correspondre à `[a-zA-Z0-9_-]+` · l'identifiant d'enregistrement que nomme une requête (`id`, `feedbackId`, `commentId`) ≤ 200 caractères · `authorEmail` suit le même motif Unicode que la fenêtre d'identité du widget (`françois@exemple.fr` passe), donc une adresse acceptée par la fenêtre n'est jamais refusée ici.
+Le corps entier ≤ `maxBodyBytes` (4 Mio) · `message` ≤ 5000 caractères · `annotations` ≤ 50 par feedback · `body` d'un commentaire ≤ 5000 caractères, 100 commentaires `client` par fil (les réponses `team` ne sont pas plafonnées) · `screenshotDataUrl` ≤ 1,5 Mo, JPEG/PNG/WebP uniquement · `diagnostics` ≤ 50 entrées console + 20 réseau · `context` : un objet JSON, ≤ 16 Kio sauf si le `maxContextBytes` du store en décide autrement, et ≤ 64 niveaux d'imbrication · `projectName` ≤ 191 caractères · `clientId` ≤ 191 caractères et doit correspondre à `[a-zA-Z0-9_-]+` · l'identifiant d'enregistrement que nomme une requête (`id`, `feedbackId`, `commentId`) ≤ 200 caractères · `authorEmail` suit le même motif Unicode que la fenêtre d'identité du widget (`françois@exemple.fr` passe), donc une adresse acceptée par la fenêtre n'est jamais refusée ici.
 
 ## Webhooks
 

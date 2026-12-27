@@ -224,11 +224,16 @@ const FEEDBACK_TYPES: readonly [
     "other"
 ];
 
+type FeedbackContext = {
+    [key: string]: JsonValue;
+};
+
 interface FeedbackCreateInput {
     annotations: AnnotationCreateInput[];
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -270,6 +275,7 @@ interface FeedbackRecord {
     authorName: string;
     clientId: string;
     comments?: CommentRecord[] | undefined;
+    context?: FeedbackContext | null | undefined;
     createdAt: Date;
     diagnostics: DiagnosticsSnapshot | null;
     id: string;
@@ -297,6 +303,10 @@ type FeedbackUpdateInput = {
 } | {
     resolvedAt: null;
     status: OpenFeedbackStatus;
+};
+
+type JsonValue = JsonValue[] | boolean | null | number | string | {
+    [key: string]: JsonValue;
 };
 
 interface NetworkDiagnosticEntry {

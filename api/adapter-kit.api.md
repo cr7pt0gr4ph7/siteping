@@ -138,6 +138,7 @@ export interface CollectionStoreBackend {
     comments?: boolean | undefined;
     generateId(): string;
     load(): FeedbackRecord[] | Promise<FeedbackRecord[]>;
+    maxContextBytes?: number | undefined;
     persist(feedbacks: FeedbackRecord[]): Promise<void> | void;
 }
 
@@ -205,6 +206,7 @@ export interface FeedbackCreateInput {
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -237,6 +239,7 @@ export interface FeedbackPayload {
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -274,6 +277,7 @@ export interface FeedbackRecord {
     authorName: string;
     clientId: string;
     comments?: CommentRecord[] | undefined;
+    context?: FeedbackContext | null | undefined;
     createdAt: Date;
     diagnostics: DiagnosticsSnapshot | null;
     id: string;
@@ -479,6 +483,14 @@ type CodedError<C extends string = string> = {
 interface CommentPermissions {
     canDelete: boolean;
 }
+
+type FeedbackContext = {
+    [key: string]: JsonValue;
+};
+
+type JsonValue = JsonValue[] | boolean | null | number | string | {
+    [key: string]: JsonValue;
+};
 
 type Prettify<T> = {
     [K in keyof T]: T[K];
