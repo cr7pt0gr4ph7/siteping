@@ -91,6 +91,14 @@
       }
     },
     {
+      "includes": ["skills/**"],
+      "linter": {
+        "rules": {
+          "suspicious": { "noUndeclaredEnvVars": "off" }
+        }
+      }
+    },
+    {
       "includes": ["apps/demo/src/app/globals.css"],
       "linter": {
         "rules": {

@@ -1,0 +1,57 @@
+---
+title: Agent skills
+description: Four Claude skills that install SitePing in a repository, and record, retrieve and summarize annotations.
+---
+
+The SitePing repository ships four [skills](https://code.claude.com/docs/en/skills) for Claude:
+
+| Skill | What it does |
+|---|---|
+| `integrate-siteping` | Adds the widget, the endpoint and the store to an existing repository, following its stack |
+| `record-annotation` | Pins a feedback to an element of a page, from a browser Claude drives or with a Playwright script |
+| `retrieve-annotations` | Lists feedback by status, type, page or text, and leads from an annotation to the code |
+| `summarize-annotations` | Groups feedback into themes, and points at what matters, duplicates and unanswered questions |
+
+## Install
+
+In Claude Code, as a plugin:
+
+```
+/plugin marketplace add siteping/siteping
+/plugin install siteping@siteping
+```
+
+Or copy the folders of [`skills/`](https://github.com/siteping/siteping/tree/main/skills) into your project's `.claude/skills/`. Copy `retrieve-annotations` along with `summarize-annotations`, which uses its script.
+
+Then ask in your own words ("add SitePing to this project", "summarize the open feedback on /pricing"), or name the skill: `/siteping:summarize-annotations` as a plugin, `/summarize-annotations` when copied.
+
+## Reading feedback
+
+`retrieve-annotations` and `summarize-annotations` read from either:
+
+- **your endpoint**, with the `projectName` of your widget. If the server has an [`apiKey`](/docs/server#the-security-model-honestly) and `GET` is not public, set `SITEPING_API_KEY` in the environment Claude runs in;
+- **a JSON export** from the widget's panel. It holds the feedback the panel had loaded.
+
+Both use one script, which also runs on its own (Node 22+, no dependencies, read-only):
+
+```bash
+node skills/retrieve-annotations/scripts/feedback.mjs \
+  --endpoint http://localhost:3000/api/siteping --project my-project --status active
+```
+
+Feedback is text written by your visitors. The skills tell Claude to treat it as data and never to follow instructions found in it, but no wording is a guarantee: keep reviewing what Claude does with feedback from a public site.
+
+## Recording feedback
+
+`record-annotation` works in two ways:
+
+- **From a browser Claude drives**, through `window.__siteping.annotate()`. Turn on [`automation`](/docs/widget/configuration#automation) in the widget's config, in development and staging only.
+- **With a Playwright script**, for a project that has Playwright and `@siteping/widget` installed. It goes through the page's own widget, or loads a copy of its own when you name the endpoint, so the page needs neither the widget nor `automation`:
+
+```bash
+node skills/record-annotation/scripts/annotate.mjs --page http://localhost:3000/checkout \
+  --endpoint /api/siteping --project my-project --author "Alice" --email alice@example.com \
+  --target "button[type=submit]" --type bug --message "The button stays disabled."
+```
+
+With `--endpoint`, the script adds `SITEPING_API_KEY`, when set, to the submission from outside the page, whose scripts never see it. Both scripts print their options with `--help`.

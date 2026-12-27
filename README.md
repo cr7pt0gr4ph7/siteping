@@ -21,7 +21,7 @@ own database.
 [![coverage](https://img.shields.io/codecov/c/github/siteping/siteping?style=flat&colorA=000000&colorB=000000)](https://app.codecov.io/gh/siteping/siteping)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/siteping/siteping?label=scorecard&style=flat&colorA=000000&colorB=000000)](https://scorecard.dev/viewer/?uri=github.com/siteping/siteping)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](https://www.typescriptlang.org/)
-[![Bundle Size](https://img.shields.io/badge/widget-~51%20kB%20gzip%20first%20load-blue)](./packages/widget/.size-limit.mjs)
+[![Bundle Size](https://img.shields.io/badge/widget-~53%20kB%20gzip%20first%20load-blue)](./packages/widget/.size-limit.mjs)
 
 [**Documentation**](https://siteping.dev/docs) &middot; [Quickstart](https://siteping.dev/docs/quickstart) &middot; [Live Demo](https://siteping.dev/demo) &middot; [Contributing](./CONTRIBUTING.md)
 
@@ -58,11 +58,12 @@ What sets SitePing apart is how annotations are kept: each one is anchored to th
 - **Reviewer mode**: `readOnly`, and the server's permissions, hide what a visitor may not do
 - **Webhooks**: Slack, Discord or generic JSON when feedback lands, and opt-in when it changes status, is deleted or gets a reply
 - **Panel actions**: your own buttons and links in the feedback detail view: create a ticket, hand a feedback to an agent, open it in your tracker
+- **Agent-ready**: a script or a coding agent can record feedback without the UI, and [Claude skills](https://siteping.dev/docs/agent-skills) cover the rest
 - **Triage inbox**: `<SitepingInbox />` (`@siteping/dashboard`): Linear-style, keyboard-first, light/dark, 9 locales
 - **Reliability built in**: failed sends retry with backoff, then wait in a localStorage queue for the next page load
 - **Shadow DOM isolation**: widget CSS never leaks into your site, and your site CSS never breaks the widget
 - **Dev-only by default**: auto-hides in production builds unless `forceShow: true`
-- **Lightweight**: ~51 kB gzipped on first load (ESM: the entry and the chunk it imports); the panel (~21 kB), screenshot engine, and non-English locales load on demand
+- **Lightweight**: ~53 kB gzipped on first load (ESM: the entry and the chunk it imports); the panel (~21 kB), screenshot engine, and non-English locales load on demand
 
 ## Quickstart
 
@@ -109,6 +110,17 @@ The full documentation lives at **[siteping.dev/docs](https://siteping.dev/docs)
 | [`@siteping/adapter-memory`](./packages/adapter-memory) | In-memory store (tests, demos) | [Memory adapter](https://siteping.dev/docs/adapters/memory) |
 | [`@siteping/adapter-localstorage`](./packages/adapter-localstorage) | Client-side store (zero server) | [localStorage adapter](https://siteping.dev/docs/adapters/localstorage) |
 | [`@siteping/cli`](./packages/cli) | `init` / `sync` / `status` / `doctor` | [CLI](https://siteping.dev/docs/cli) |
+
+### Claude skills
+
+The repository doubles as a Claude Code plugin, with skills that integrate SitePing into your project and record, retrieve and summarize annotations:
+
+```
+/plugin marketplace add siteping/siteping
+/plugin install siteping@siteping
+```
+
+See [Agent skills](https://siteping.dev/docs/agent-skills).
 
 ## Contributing
 

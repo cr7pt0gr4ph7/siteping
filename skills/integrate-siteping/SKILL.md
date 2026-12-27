@@ -1,0 +1,79 @@
+---
+name: integrate-siteping
+description: Add the Siteping feedback widget to an existing repository, with its API endpoint, storage and, if wanted, the triage inbox. Use when asked to install, set up, add or integrate Siteping, or to let clients or reviewers annotate a website.
+---
+
+# Integrate Siteping into a repository
+
+Siteping is a feedback widget: reviewers outline part of a page and comment on it. A full setup has a **widget** in the pages, an **endpoint** (`/api/siteping`) and a **store** behind it.
+
+The documentation at <https://siteping.dev/docs> is written from the source code. Follow the page for the user's stack instead of recalling the API, and check option names against the installed package's types.
+
+## 1. Look at the repository
+
+- Framework and router, package manager (lockfile), TypeScript or not, monorepo layout.
+- Database access: Prisma (`schema.prisma`), Drizzle (`drizzle.config.*`), other, none.
+- Where client-only code goes: root layout, app entry.
+- An existing setup: search for `siteping`. If there is one, repair or extend it.
+- Authentication, if the app has any.
+
+## 2. Settle what the code can't tell you
+
+Ask only about what is still open, in one go, with a recommendation:
+
+- **Where feedback is stored**, if the project has no database, or several. The options are below.
+- **Who sees the widget**: development only (the default), staging, or a live site. Everywhere but development needs `forceShow`.
+- **What reviewers may read** on a deployed site: with an API key, visitors can submit but see no pins or threads. Making `GET` public shows them, to anyone who knows the URL and the project name (emails stay hidden).
+- **The inbox**: wanted or not, and on which protected page.
+
+Take `projectName` from the repository's name unless told otherwise.
+
+## 3. Choose the setup
+
+| Project | Packages | Guide |
+|---|---|---|
+| Next.js with Prisma | `@siteping/widget`, `@siteping/adapter-prisma` | [Quickstart](https://siteping.dev/docs/quickstart) |
+| Prisma elsewhere | the same | [Prisma adapter](https://siteping.dev/docs/adapters/prisma), [Server](https://siteping.dev/docs/server) |
+| Drizzle, PostgreSQL or Turso/libSQL | `@siteping/widget`, `@siteping/adapter-drizzle`, `@siteping/server` | [Drizzle adapter](https://siteping.dev/docs/adapters/drizzle) |
+| SvelteKit, Nuxt, Astro, Vite | the above, by database | [Frameworks](https://siteping.dev/docs/frameworks) |
+| No bundler: WordPress, Webflow, plain HTML | script tag, and an endpoint elsewhere | [Script tag](https://siteping.dev/docs/widget/script-tag) |
+| Prototype without a backend | `@siteping/widget`, `@siteping/adapter-localstorage` | [localStorage](https://siteping.dev/docs/adapters/localstorage). Feedback stays in each visitor's browser: say so |
+| Another database | `@siteping/adapter-kit` | [Writing an adapter](https://siteping.dev/docs/adapters/writing-an-adapter) |
+
+`@siteping/adapter-memory` loses everything on restart: tests and demos only.
+
+## 4. Build it
+
+Follow the repository's conventions for files, imports and styles.
+
+**Store and endpoint**
+
+- The CLI is `npx @siteping/cli`. There is no `siteping` package on npm: don't run `npx siteping`.
+- Prisma: `npx @siteping/cli sync` adds the models. It reprints the whole schema file, so check that its git diff is clean first. `init` also writes the Next.js route, but is interactive: write the route yourself from the guide.
+- Create the migration the way the project already does (`prisma migrate dev`, `db push`, `drizzle-kit`), then generate the client. **Ask before touching a database that isn't local.**
+- Read the key from `SITEPING_API_KEY`. In production the handler refuses to start without `apiKey` or `access`. Don't silence that with `requireAuthForDestructive: false`: anyone could then delete feedback. If a build imports the route without the variable, create the handler on the first request.
+- Add `SITEPING_API_KEY` to `.env.example` or its equivalent, without a value.
+- If the app has user accounts, an [`access` policy](https://siteping.dev/docs/server#custom-access) fits better than a key.
+
+**Widget**
+
+- React: call `useSiteping({ endpoint, projectName })` from `@siteping/widget/react` once, in a client component mounted in the root layout. Elsewhere: `initSiteping` in client-only code, and `destroy()` on teardown.
+- **Never put the API key in the widget's config**: every visitor could read it and delete feedback.
+- `forceShow` should follow an explicit flag or hostname, not a bare `true` that reaches the live site by accident.
+- For the `record-annotation` skill, offer `automation`, limited to development and staging. It lets page scripts submit feedback.
+- A strict Content Security Policy needs [these directives](https://siteping.dev/docs/widget/script-tag#content-security-policy). An endpoint on another origin needs `allowedOrigins`.
+
+**Inbox**, if wanted: `<SitepingInbox />` from `@siteping/dashboard`, on a page behind the app's own login. See [Dashboard](https://siteping.dev/docs/dashboard) for how it authenticates.
+
+## 5. Check that it works
+
+Run the project's type check, linter, tests and build. Then, with the dev server running:
+
+1. `npx @siteping/cli doctor --url http://localhost:3000 --endpoint /api/siteping` answers. Pass both options, or it prompts.
+2. In a browser, if you can drive one: the button shows, a test feedback sends, and its pin is back after a reload. Use the local database only, and delete the test feedback afterwards.
+
+If you couldn't run a step, say which.
+
+## 6. Report
+
+Say what you added and where, and what is left to the user: setting `SITEPING_API_KEY` in each environment, running the migration there, and any choice you made for them, such as who sees the widget and who can read feedback.

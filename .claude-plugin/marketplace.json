@@ -1,0 +1,12 @@
+{
+  "name": "siteping",
+  "description": "Claude skills for the Siteping feedback widget.",
+  "owner": { "name": "Siteping contributors" },
+  "plugins": [
+    {
+      "name": "siteping",
+      "source": "./",
+      "description": "Add the Siteping feedback widget to a project, and record, retrieve and summarize the annotations reviewers pin to its pages."
+    }
+  ]
+}
