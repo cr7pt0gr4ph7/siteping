@@ -41,7 +41,13 @@
     {
       "description": "Except the dev dependencies a tsup noExternal inlines into a published bundle (the CLI's): they ship, so their bumps keep a releasing chore(deps) title and a human review. check:consistency keeps this list equal to the bundled devDependencies.",
       "matchDepTypes": ["devDependencies"],
-      "matchPackageNames": ["@clack/prompts", "@mrleebo/prisma-ast", "commander"],
+      "matchPackageNames": [
+        "@clack/prompts",
+        "@modelcontextprotocol/server",
+        "@mrleebo/prisma-ast",
+        "commander",
+        "zod"
+      ],
       "semanticCommitType": "chore",
       "semanticCommitScope": "deps",
       "automerge": false
@@ -49,7 +55,13 @@
     {
       "description": "Their minors and patches join the production pull request.",
       "matchDepTypes": ["devDependencies"],
-      "matchPackageNames": ["@clack/prompts", "@mrleebo/prisma-ast", "commander"],
+      "matchPackageNames": [
+        "@clack/prompts",
+        "@modelcontextprotocol/server",
+        "@mrleebo/prisma-ast",
+        "commander",
+        "zod"
+      ],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "production dependencies",
       "groupSlug": "production-dependencies"

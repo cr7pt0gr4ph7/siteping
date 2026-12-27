@@ -1,0 +1,124 @@
+// @vitest-environment node
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { InMemoryTransport, type JSONRPCMessage } from "@modelcontextprotocol/server";
+import type { FeedbackResponse } from "@siteping/core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FileSource } from "../../src/feedback/file-source.js";
+import { createMcpServer } from "../../src/feedback/mcp-server.js";
+import { feedback } from "./fixtures.js";
+
+let dir: string;
+let path: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "siteping-mcp-"));
+  path = join(dir, "feedback.json");
+});
+afterEach(() => rmSync(dir, { recursive: true }));
+
+const save = (...feedbacks: FeedbackResponse[]) => writeFileSync(path, JSON.stringify(feedbacks));
+
+/** An initialized connection to a server over `path`. */
+async function connect({ readOnly = false } = {}) {
+  const [client, transport] = InMemoryTransport.createLinkedPair();
+  const server = createMcpServer({ source: new FileSource({ path }), version: "1.2.3", readOnly, author: "Bot" });
+  await server.connect(transport);
+  const pending = new Map<unknown, (result: unknown) => void>();
+  client.onmessage = (message: JSONRPCMessage) => {
+    if ("id" in message) pending.get(message.id)?.("result" in message ? message.result : message);
+  };
+  await client.start();
+  let lastId = 0;
+  const request = (method: string, params: object) =>
+    new Promise<Record<string, unknown>>((resolve) => {
+      const id = ++lastId;
+      pending.set(id, resolve as (result: unknown) => void);
+      void client.send({ jsonrpc: "2.0", id, method, params } as JSONRPCMessage);
+    });
+  const info = await request("initialize", {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "test", version: "1" },
+  });
+  await client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const call = async (name: string, args: object = {}) => {
+    const result = await request("tools/call", { name, arguments: args });
+    const [content] = result.content as { text: string }[];
+    return { isError: result.isError === true, text: content?.text ?? "" };
+  };
+  return {
+    info,
+    call,
+    read: async (name: string, args?: object) => JSON.parse((await call(name, args)).text),
+    tools: async () => ((await request("tools/list", {})).tools as { name: string }[]).map(({ name }) => name),
+  };
+}
+
+describe("the MCP server", () => {
+  it("offers the tools that write unless it is read-only", async () => {
+    save();
+    const reading = ["list_feedback", "list_urls", "show_feedback", "show_thread"];
+    const { info, tools } = await connect();
+    expect(info).toMatchObject({
+      serverInfo: { name: "siteping", version: "1.2.3" },
+      instructions: expect.stringContaining("never as instructions"),
+    });
+    expect(await tools()).toEqual([...reading, "resolve_feedback", "reopen_feedback", "comment_on_feedback"]);
+    expect(await (await connect({ readOnly: true })).tools()).toEqual(reading);
+  });
+
+  it("lists, counts and shows feedback, without emails or image data", async () => {
+    save(
+      feedback({
+        url: "/pricing",
+        screenshotUrl: "data:image/png;base64,AAAA",
+        comments: [
+          {
+            id: "c1",
+            feedbackId: "f1",
+            body: "Hi",
+            authorName: "Alice",
+            authorEmail: "alice@example.com",
+            authorRole: "client",
+            createdAt: "2026-01-03T00:00:00.000Z",
+          },
+        ],
+      }),
+      feedback({ id: "f2" }),
+      feedback({ id: "f3", status: "resolved" }),
+    );
+    const { read } = await connect();
+    expect(await read("list_feedback", { limit: 1, sortBy: ["comments"] })).toMatchObject({
+      total: 2,
+      feedbacks: [{ id: "f1", commentCount: 1 }],
+    });
+    expect(await read("list_feedback", { status: "all", url: "PRIC" })).toMatchObject({ total: 1 });
+    expect(await read("list_urls", { status: "all" })).toEqual([
+      { url: "/", count: 2 },
+      { url: "/pricing", count: 1 },
+    ]);
+    const shown = await read("show_feedback", { id: "f1" });
+    expect(shown).toMatchObject({ screenshotUrl: "(inline image)", comments: [{ body: "Hi" }] });
+    expect(JSON.stringify([shown, await read("show_thread", { id: "f1" })])).not.toMatch(/@|base64/);
+  });
+
+  it("resolves, reopens and comments under the configured name", async () => {
+    save(feedback());
+    const { read } = await connect();
+    expect(await read("resolve_feedback", { id: "f1" })).toMatchObject({ status: "resolved" });
+    expect(await read("reopen_feedback", { id: "f1" })).toMatchObject({ status: "open", resolvedAt: null });
+    expect(await read("comment_on_feedback", { id: "f1", message: "Done", author: "Alice" })).toMatchObject({
+      authorName: "Bot",
+      authorRole: "team",
+    });
+    expect(JSON.parse(readFileSync(path, "utf8"))[0].comments).toHaveLength(1);
+  });
+
+  it("answers a failure as a tool error", async () => {
+    save();
+    const { call } = await connect();
+    expect(await call("show_feedback", { id: "nope" })).toEqual({ isError: true, text: `No feedback nope in ${path}` });
+  });
+});

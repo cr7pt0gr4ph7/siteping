@@ -48,6 +48,8 @@
     "@siteping/server": "workspace:*",
     "commander": "^15.0.0",
     "@clack/prompts": "^1.8.1",
-    "@mrleebo/prisma-ast": "^0.16.0"
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@mrleebo/prisma-ast": "^0.16.0",
+    "zod": "^4.6.7"
   }
 }
