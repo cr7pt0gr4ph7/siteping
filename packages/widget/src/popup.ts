@@ -104,6 +104,8 @@ export class Popup {
   private stopKeyboardTracking: (() => void) | null = null;
   /** Bands the card must not cover, for the current `show()`. */
   private insets: ViewportInsets = NO_VIEWPORT_INSETS;
+  /** Where the card is, in viewport px: `transform` carries it (see `cardTransform()`). */
+  private position = { top: 0, left: 0 };
   /** The drag in progress. */
   private drag: {
     pointerId: number;
@@ -113,8 +115,8 @@ export class Popup {
     /** The card's position and size at that moment. */
     from: { top: number; left: number };
     size: { width: number; height: number };
-    /** Where the card is now, or null until the pointer moves. */
-    to: { top: number; left: number } | null;
+    /** False until the pointer moves: a plain press changes nothing. */
+    moved: boolean;
   } | null = null;
 
   /**
@@ -415,10 +417,14 @@ export class Popup {
       this.paintCancel(false);
       this.submitBtn.style.background = this.colors.accent;
       this.hint.style.display = touch ? "none" : "";
-      this.root.style.transform = this.hiddenTransform();
+      // Placed at once, not from where a popup still fading out was: the
+      // position is in `transform`, which the open animation transitions.
+      this.root.style.transition = "none";
       setSurfaceInert(this.root, false);
       this.root.style.display = "block";
       this.layout(rectBounds, insets);
+      this.root.style.transform = this.hiddenTransform();
+      void this.root.offsetWidth;
 
       // Install focus trap. Escape cancels from any control, not only the
       // textarea, and bubbles on so the annotator ends the session too.
@@ -461,7 +467,7 @@ export class Popup {
       this.showFrame = requestAnimationFrame(() => {
         this.showFrame = null;
         this.root.style.opacity = "1";
-        this.root.style.transform = "none";
+        this.root.style.transform = this.sheet ? "none" : this.cardTransform();
         (touch ? this.typeRow.querySelector("button") : this.textarea)?.focus();
       });
     });
@@ -500,6 +506,8 @@ export class Popup {
       this.stopKeyboardTracking = trackKeyboardInset(fit);
       return;
     }
+    style.top = "0";
+    style.left = "0";
     style.right = "";
     style.bottom = "";
     style.padding = "16px";
@@ -516,8 +524,7 @@ export class Popup {
       { width: window.innerWidth, height: window.innerHeight },
       insets,
     );
-    style.top = `${top}px`;
-    style.left = `${left}px`;
+    this.position = { top, left };
     // Grow out of the rectangle the user just drew: from its centre line, on
     // the side the card sits against.
     const { width, height } = this.measure();
@@ -540,10 +547,9 @@ export class Popup {
    * inside the viewport and off the toolbar; the next `show()` places it anew.
    *
    * Each move must stay cheap for the compositor to keep up: the card moves
-   * by `translate` (`left` / `top` would lay out and repaint it every frame),
+   * by `transform` (`left` / `top` would lay out and repaint it every frame),
    * its size is read once, and it turns solid meanwhile, since the backdrop
-   * blur is computed again at every position. `translate`, not `transform`,
-   * which the entry animation owns and transitions.
+   * blur is computed again at every position.
    */
   private attachDrag(): void {
     addSurfacePointerDownListener(this.root, (e) => {
@@ -553,9 +559,9 @@ export class Popup {
         pointerId: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        from: { top: Number.parseFloat(this.root.style.top), left: Number.parseFloat(this.root.style.left) },
+        from: this.position,
         size: this.measure(),
-        to: null,
+        moved: false,
       };
       this.root.style.cursor = "grabbing";
       this.root.setPointerCapture?.(e.pointerId);
@@ -567,18 +573,21 @@ export class Popup {
     this.root.addEventListener("pointermove", (e) => {
       const { drag } = this;
       if (!drag || e.pointerId !== drag.pointerId) return;
-      if (!drag.to) {
-        this.root.style.willChange = "translate";
+      if (!drag.moved) {
+        drag.moved = true;
+        // Off until the popup closes, or the card would trail behind the pointer.
+        this.root.style.transition = "none";
+        this.root.style.willChange = "transform";
         this.paintSurface(true);
       }
       const { from } = drag;
-      drag.to = clampPopupPosition(
+      this.position = clampPopupPosition(
         { top: from.top + e.clientY - drag.y, left: from.left + e.clientX - drag.x },
         drag.size,
         { width: window.innerWidth, height: window.innerHeight },
         this.insets,
       );
-      this.root.style.translate = `${drag.to.left - from.left}px ${drag.to.top - from.top}px`;
+      this.root.style.transform = this.cardTransform();
     });
     const release = (e: PointerEvent) => {
       if (e.pointerId === this.drag?.pointerId) this.endDrag();
@@ -589,15 +598,11 @@ export class Popup {
 
   private endDrag(): void {
     if (!this.drag) return;
-    const { to } = this.drag;
-    const { style } = this.root;
+    const { moved } = this.drag;
     this.drag = null;
-    style.cursor = "";
-    if (!to) return;
-    style.top = `${to.top}px`;
-    style.left = `${to.left}px`;
-    style.translate = "";
-    style.willChange = "";
+    this.root.style.cursor = "";
+    if (!moved) return;
+    this.root.style.willChange = "";
     this.paintSurface(false);
   }
 
@@ -619,8 +624,14 @@ export class Popup {
     return x >= 0 && x < this.root.clientWidth;
   }
 
+  /** The card at its position, on whole pixels so its text stays sharp. */
+  private cardTransform(scale = 1): string {
+    const { top, left } = this.position;
+    return `translate(${Math.round(left)}px, ${Math.round(top)}px) scale(${scale})`;
+  }
+
   private hiddenTransform(): string {
-    return this.sheet ? "translateY(100%)" : "scale(0.96)";
+    return this.sheet ? "translateY(100%)" : this.cardTransform(0.96);
   }
 
   /** Rendered size, ignoring the entry transform; falls back when there is no layout. */

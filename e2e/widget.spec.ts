@@ -353,14 +353,14 @@ test.describe("Annotation popup placement", () => {
     await page.waitForSelector("button[data-type='bug']");
   }
 
-  /** Popup and toolbar boxes; the popup's from style.top + offsetHeight, which ignore its entry transform. */
+  /** Popup and toolbar boxes; the popup's from its target position + offsetHeight, which ignore its entry scale. */
   async function readLayout(page: Page) {
     const toolbar = await toolbarCancel(page).evaluate((button) => {
       const rect = button.parentElement!.getBoundingClientRect();
       return { top: rect.top, bottom: rect.bottom };
     });
     const popup = await page.locator('body > [role="dialog"]').evaluate((dialog: HTMLElement) => {
-      const top = Number.parseFloat(dialog.style.top);
+      const top = Number.parseFloat(/^translate\(\S+ (\S+)\)/.exec(dialog.style.transform)![1]!);
       return { top, bottom: top + dialog.offsetHeight };
     });
     return { toolbar, popup, viewportHeight: await page.evaluate(() => window.innerHeight) };

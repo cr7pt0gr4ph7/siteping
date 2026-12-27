@@ -91,7 +91,7 @@ test.describe("Widget over a host modal", () => {
   test("dragging the popup moves it and keeps the modal open", async ({ page }) => {
     const popup = await annotateTheDialog(page);
     await expect(popup).toHaveCSS("opacity", "1");
-    const left = () => popup.evaluate((element: HTMLElement) => Number.parseFloat(element.style.left));
+    const left = async () => (await popup.boundingBox())!.x;
     const before = await left();
     const box = (await popup.boundingBox())!;
 
