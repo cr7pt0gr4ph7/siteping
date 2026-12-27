@@ -1,3 +1,4 @@
+import type { FeedbackContext } from "./feedback-context.js";
 import { type AssertEqual, type DeepReadonly, hasOwn, type Prettify, type Serialized } from "./type-utils.js";
 
 // ---------------------------------------------------------------------------
@@ -500,6 +501,19 @@ export interface SitepingBaseConfig {
    * sensitive values.
    */
   captureDiagnostics?: boolean | DiagnosticsCaptureOptions | undefined;
+  /**
+   * Application-specific data sent with every feedback: the app's version, a
+   * feature flag, anything the URL doesn't tell. A JSON object, or a function
+   * returning one, called when a feedback is submitted. A context that can't
+   * be read (the function throws, or the value isn't a JSON object) is
+   * reported on the console and left out: the feedback is sent all the same.
+   *
+   * The server decides what it keeps (`beforeCreate`), and the store refuses
+   * a context over its `maxContextBytes` (16 KiB by default) together with
+   * its feedback, so keep it small. Every reader of the feedback may see it:
+   * put no secret in it.
+   */
+  context?: FeedbackContext | (() => FeedbackContext | null | undefined) | undefined;
   /** Called when the widget is skipped (production mode, viewport under `minViewportWidth`, SSR — no DOM) */
   onSkip?: ((reason: SitepingSkipReason) => void) | undefined;
   /**
@@ -882,6 +896,15 @@ export interface FeedbackCreateInput {
    * `FeedbackRecord.diagnostics` so reviewers can replay the context.
    */
   diagnostics?: DiagnosticsSnapshot | null | undefined;
+  /**
+   * Application-specific data attached by the host (`SitepingConfig.context`)
+   * or by the server (`beforeCreate`): any JSON object. Over HTTP it is
+   * untrusted client input, so a store bounds its size (`createContextGuard`)
+   * before processing it and refuses one too large with
+   * `StoreValueTooLongError`. A backend without a JSON type stores it as a
+   * serialized JSON string.
+   */
+  context?: FeedbackContext | null | undefined;
 }
 
 /** Input for a single annotation when creating a feedback. */
@@ -1016,6 +1039,12 @@ export interface FeedbackRecord {
    * diagnostics weren't enabled on the widget side.
    */
   diagnostics: DiagnosticsSnapshot | null;
+  /**
+   * The feedback's application-specific data, as an object whatever the
+   * backend stores. Null when it was sent without any; left out by a store
+   * that doesn't keep it.
+   */
+  context?: FeedbackContext | null | undefined;
 }
 
 /** A persisted annotation record returned by the store. */
@@ -1181,7 +1210,8 @@ export class StoreLimitError extends Error {
  * Thrown when a value is longer than the store can hold, though the HTTP
  * validation accepts it — a MySQL schema that predates the columns `sync`
  * now sizes from the HTTP caps keeps Prisma's `VARCHAR(191)` for a plain
- * `String`. Handlers translate this to HTTP 422: the submission can never be
+ * `String` — or than it accepts, such as a `context` over its
+ * `maxContextBytes`. Handlers translate this to HTTP 422: the submission can never be
  * stored as it is, so a client must not retry it.
  */
 export class StoreValueTooLongError extends Error {
@@ -1454,6 +1484,11 @@ export interface FeedbackPayload {
    * captured at submit time when `captureDiagnostics` is enabled.
    */
   diagnostics?: DiagnosticsSnapshot | null | undefined;
+  /**
+   * Application-specific data from `SitepingConfig.context`: any JSON object.
+   * What is kept of it is the server's decision.
+   */
+  context?: FeedbackContext | null | undefined;
 }
 
 /** Single source of truth for console diagnostic severity levels. */
@@ -1677,8 +1712,11 @@ export type CommentResponse = Prettify<
  * those sets are closed for a whole major (see the versioning policy). A
  * server that predates it sends none: read that as 0. The OpenAPI document
  * shipped as `@siteping/server/openapi.json` describes this version.
+ *
+ * - 1: the protocol of the first servers that name one.
+ * - 2: `context` on a feedback, in the request and in the responses.
  */
-export const SITEPING_PROTOCOL_VERSION = 1;
+export const SITEPING_PROTOCOL_VERSION = 2;
 
 /** What the store behind an endpoint supports — advertised on every list response. */
 export interface SitepingCapabilities {

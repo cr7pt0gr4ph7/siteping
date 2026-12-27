@@ -12,7 +12,8 @@
  *    plus its storage specifics.
  * 2. **Query backends** (SQL, ORMs): implement {@link SitepingStore}
  *    directly; {@link buildFeedbackRecord} / {@link buildAnnotationRecord} /
- *    {@link buildCommentRecord} handle input→record construction, and the
+ *    {@link buildCommentRecord} handle input→record construction,
+ *    {@link createContextGuard} bounds a feedback's `context`, and the
  *    JSDoc on `SitepingStore` documents the exact error contract — a
  *    repeated `clientId` makes `createFeedback` throw `StoreDuplicateError`.
  *
@@ -48,6 +49,7 @@ export type {
   ConsoleDiagnosticEntry,
   ConsoleDiagnosticLevel,
   DiagnosticsSnapshot,
+  FeedbackContext,
   FeedbackCreateInput,
   FeedbackCreateOutcome,
   FeedbackListPermissions,
@@ -62,6 +64,7 @@ export type {
   FeedbackType,
   FeedbackUpdateInput,
   FilterResult,
+  JsonValue,
   NetworkDiagnosticEntry,
   OpenFeedbackStatus,
   Pagination,
@@ -85,6 +88,8 @@ export {
   CONSOLE_DIAGNOSTIC_LEVELS,
   clampPagination,
   createCollectionStore,
+  createContextGuard,
+  DEFAULT_MAX_CONTEXT_BYTES,
   DEFAULT_PAGE_LIMIT,
   FEEDBACK_STATUSES,
   FEEDBACK_TYPES,
@@ -97,6 +102,7 @@ export {
   isStoreValueTooLong,
   isUnreachableOffset,
   MAX_COMMENTS_PER_FEEDBACK,
+  MAX_CONTEXT_DEPTH,
   MAX_PAGE_LIMIT,
   OPEN_FEEDBACK_STATUSES,
   StoreDuplicateError,

@@ -72,11 +72,16 @@ export interface DiagnosticsSnapshot {
     network: NetworkDiagnosticEntry[];
 }
 
+export type FeedbackContext = {
+    [key: string]: JsonValue;
+};
+
 export interface FeedbackPayload {
     annotations: AnnotationPayload[];
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -564,6 +569,7 @@ interface FeedbackCreateInput {
     authorEmail: string;
     authorName: string;
     clientId: string;
+    context?: FeedbackContext | null | undefined;
     diagnostics?: DiagnosticsSnapshot | null | undefined;
     message: string;
     projectName: string;
@@ -605,6 +611,7 @@ interface FeedbackRecord {
     authorName: string;
     clientId: string;
     comments?: CommentRecord[] | undefined;
+    context?: FeedbackContext | null | undefined;
     createdAt: Date;
     diagnostics: DiagnosticsSnapshot | null;
     id: string;
@@ -628,6 +635,10 @@ type FeedbackUpdateInput = {
 } | {
     resolvedAt: null;
     status: OpenFeedbackStatus;
+};
+
+type JsonValue = JsonValue[] | boolean | null | number | string | {
+    [key: string]: JsonValue;
 };
 
 interface NetworkDiagnosticEntry {
@@ -665,6 +676,7 @@ interface SitepingBaseConfig {
         url: string;
     }) => boolean) | boolean | undefined;
     captureDiagnostics?: DiagnosticsCaptureOptions | boolean | undefined;
+    context?: (() => FeedbackContext | null | undefined) | FeedbackContext | undefined;
     debug?: boolean | undefined;
     deepLink?: SitepingDeepLinkOptions | boolean | undefined;
     defaultPanelScope?: "all" | "page" | undefined;

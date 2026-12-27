@@ -12,6 +12,7 @@ export type {
   CustomScreenshotEngine,
   DiagnosticsCaptureOptions,
   DiagnosticsSnapshot,
+  FeedbackContext,
   FeedbackPayload,
   FeedbackPermissions,
   FeedbackResponse,
