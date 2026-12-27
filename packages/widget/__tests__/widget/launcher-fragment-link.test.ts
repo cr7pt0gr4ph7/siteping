@@ -368,6 +368,39 @@ describe("launcher: fragment links", () => {
     });
   });
 
+  describe.each(["?", "#"])("with a highlight suffix, in a %s link", (sign) => {
+    it.each([
+      { suffix: ",highlight=0", count: 0 },
+      { suffix: ",highlight=1", count: 1 },
+      { suffix: ",highlight=0,panel=1", count: 0 },
+      { suffix: ",panel=1,highlight=0,param=strip", count: 0 },
+      { suffix: ",param=keep,highlight=1,navigate=1", count: 1 },
+    ])("$suffix leaves $count highlight(s) once the panel is open", async ({ suffix, count }) => {
+      window.history.replaceState(null, "", `/${sign}siteping=${first}${suffix}`);
+      start({ deepLink: true });
+      await vi.waitFor(() => expect(detailText()).toContain("feedback first"));
+      expect(pinScrolls).toEqual([first]);
+      expect(highlights()).toHaveLength(count);
+    });
+
+    it.each([0, 1])("highlight=%i applies to a closed feedback without a marker", async (count) => {
+      window.history.replaceState(null, "", `/${sign}siteping=${closed},highlight=${count}`);
+      start({ showClosedMarkers: false, deepLink: true });
+      await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+      expect(highlights()).toHaveLength(count);
+    });
+  });
+
+  it("highlight=0 takes over from the highlight of an earlier link", async () => {
+    window.history.replaceState(null, "", `/#siteping=${first},panel=0`);
+    start();
+    await vi.waitFor(() => expect(highlights()).toHaveLength(1));
+    window.location.hash = `siteping=${second},panel=0,highlight=0`;
+    await vi.waitFor(() => expect(pinScrolls).toEqual([first, second]));
+    expect(highlights()).toHaveLength(0);
+  });
+
   describe("with navigate=1", () => {
     afterEach(() => mockMatchMedia(false));
 

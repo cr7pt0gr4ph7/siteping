@@ -727,12 +727,13 @@ export function launch(config: SitepingConfig): SitepingInstance {
    * its sheet would cover the page, and closes if it was open. An explicit
    * `panel` wins. A followed fragment link is dropped from the URL and a query
    * link stays, unless `,param=keep` or `,param=strip` says otherwise.
+   * `,highlight=0` scrolls without the highlight.
    * Call it once the page's markers are rendered.
    * Failures are non-fatal: an unknown ID just leaves the page as the user
    * found it.
    */
   const followLink = (link: string, part: LinkPart): void => {
-    const focusId = link.replace(/(,(panel|navigate|param)=[^,]*)+$/, "");
+    const focusId = link.replace(/(,(panel|navigate|param|highlight)=[^,]*)+$/, "");
     if (!focusId) return;
     const flags = link.slice(focusId.length);
     const hidePanel = flags.includes(",navigate=1") && !flags.includes(",panel=") && isCompactViewport();
@@ -753,13 +754,15 @@ export function launch(config: SitepingConfig): SitepingInstance {
           panel.showFeedback(focusId);
         })
         .catch((err) => log("link could not open the feedback:", err));
-    const showPanel = () => {
+    const finish = () => {
+      // Before a paint: the highlight never shows
+      if (flags.includes(",highlight=0")) markers.unpinHighlight();
       if (!keepClosed) openDetail();
       else if (hidePanel) panelInstance?.close();
       if (strip) dropLink(link, part);
     };
     if (matched) {
-      showPanel();
+      finish();
     } else if (!showClosedMarkers) {
       // Under `showClosedMarkers: false` a closed feedback has no
       // marker to focus, but a link to it still highlights its
@@ -780,7 +783,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
           const withClosed: MarkerFilter = { ...markerFilter, closed: true };
           if (pageMarkers([linked], scope, withClosed).length === 0) return;
           markers.revealHighlight(linked);
-          showPanel();
+          finish();
         })
         .catch((err) => log("link could not load the feedback:", err));
     }

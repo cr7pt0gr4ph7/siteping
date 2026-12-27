@@ -379,6 +379,9 @@ export interface SitepingBaseConfig {
    * a query link stays. Append `,param=strip` to remove the parameter, or
    * `,param=keep` to leave it, whichever of the two the link uses.
    *
+   * Append `,highlight=0` to scroll to the annotation without highlighting it.
+   * `,highlight=1` highlights it, like the ID alone.
+   *
    * These suffixes combine in any order.
    *
    * - `false` / `undefined` (default): no URL parsing. Existing behavior
