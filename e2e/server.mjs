@@ -413,7 +413,8 @@ const server = createServer((req, res) => {
       );
     }
     // ?screenshot=1 turns on the screenshot capture (html2canvas-pro);
-    // ?screenshot=tabcapture,html2canvas lists the engines to try.
+    // ?screenshot=tabcapture,html2canvas lists the engines to try;
+    // &keepSharing=1 is the option of the first.
     const screenshot = url.searchParams.get("screenshot");
     if (screenshot) {
       const anchor = "      accentColor: '#6366f1',\n";
@@ -422,7 +423,9 @@ const server = createServer((req, res) => {
         res.end("screenshot: failed to enable screenshots in the page template");
         return;
       }
-      const engines = screenshot === "1" ? "" : `, screenshotEngine: ${scriptSafeJson(screenshot.split(",").map((engine) => ({ engine })))}`;
+      const list = screenshot.split(",").map((engine) => ({ engine }));
+      if (url.searchParams.get("keepSharing") === "1") list[0].options = { keepSharing: true };
+      const engines = screenshot === "1" ? "" : `, screenshotEngine: ${scriptSafeJson(list)}`;
       html = html.replace(anchor, () => `${anchor}      enableScreenshot: true${engines},\n`);
     }
     // ?smooth=1 makes the page scroll smoothly, like siteping.dev, and paints

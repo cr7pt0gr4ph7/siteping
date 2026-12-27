@@ -66,7 +66,8 @@ async function answerPrompt(page: Page, answer: "refuse" | "window"): Promise<vo
   }, answer);
 }
 
-async function annotate(page: Page, project: string) {
+/** Sends the `nth` feedback of the page, and returns it as stored. */
+async function annotate(page: Page, project: string, nth = 1) {
   await page.locator(".sp-fab").click();
   await page.locator('[data-item-id="annotate"]').click();
   await page.mouse.move(TARGET.x, TARGET.y);
@@ -77,15 +78,17 @@ async function annotate(page: Page, project: string) {
   await popup.locator("button[data-type='bug']").click();
   await popup.locator("textarea").fill("Tab capture");
   await popup.getByRole("button", { name: "Send" }).click();
-  await page.locator(".sp-input").first().fill("Test User");
-  await page.locator(".sp-input").nth(1).fill("test@example.com");
-  await page.locator(".sp-btn-primary").click();
-  await expect(page.locator("#siteping-markers [data-feedback-id]")).toHaveCount(1, { timeout: 10_000 });
+  if (nth === 1) {
+    await page.locator(".sp-input").first().fill("Test User");
+    await page.locator(".sp-input").nth(1).fill("test@example.com");
+    await page.locator(".sp-btn-primary").click();
+  }
+  await expect(popup).toBeHidden({ timeout: 20_000 });
 
   const res = await page.request.get(`${API}?projectName=${project}`);
   const { feedbacks } = await res.json();
-  expect(feedbacks).toHaveLength(1);
-  return feedbacks[0];
+  expect(feedbacks).toHaveLength(nth);
+  return feedbacks[0]; // the latest first
 }
 
 /** The image's size, and its color at points of it, in pixels. */
@@ -212,6 +215,59 @@ test("a shared window gives no image: the area can't be found in it", async ({ p
   await paintPage(page);
   const { screenshotDataUrl } = await annotate(page, project);
   expect(screenshotDataUrl ?? null).toBeNull();
+});
+
+/** Counts the prompts, and hands out the stream of the last one. */
+async function watchPrompts(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen = { prompts: 0, stream: null as MediaStream | null };
+    Object.assign(window, { __shared: seen });
+    const share = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getDisplayMedia = async (options) => {
+      seen.prompts++;
+      seen.stream = await share(options);
+      return seen.stream;
+    };
+  });
+}
+const sharing = (page: Page) =>
+  page.evaluate(() => {
+    const { prompts, stream } = (window as any).__shared as { prompts: number; stream: MediaStream };
+    return { prompts, live: stream.getTracks().some((track) => track.readyState === "live") };
+  });
+
+test("asks once for several annotations with `keepSharing`", async ({ page }) => {
+  const project = "e2e-tab-capture-keep";
+  await watchPrompts(page);
+  await open(page, project, "/?screenshot=tabcapture&keepSharing=1");
+  await paintPage(page, { masked: true });
+  await expectTargetInContext(page, await annotate(page, project));
+  expect(await sharing(page)).toEqual({ prompts: 1, live: true });
+
+  // Nothing moves on the page anymore: the kept stream has to deliver all the same.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.cancel();
+  });
+  await expectTargetInContext(page, await annotate(page, project, 2));
+  expect(await sharing(page)).toEqual({ prompts: 1, live: true });
+
+  // The visitor stops sharing: the next annotation asks again.
+  await page.evaluate(() => {
+    for (const track of (window as any).__shared.stream.getTracks()) track.stop();
+  });
+  await expectTargetInContext(page, await annotate(page, project, 3));
+  expect(await sharing(page)).toEqual({ prompts: 2, live: true });
+});
+
+test("asks on each annotation without `keepSharing`", async ({ page }) => {
+  const project = "e2e-tab-capture-ask";
+  await watchPrompts(page);
+  await open(page, project, "/?screenshot=tabcapture");
+  await paintPage(page);
+  await annotate(page, project);
+  expect(await sharing(page)).toEqual({ prompts: 1, live: false });
+  await expectTargetInContext(page, await annotate(page, project, 2));
+  expect(await sharing(page)).toEqual({ prompts: 2, live: false });
 });
 
 test("sends the image of a custom engine", async ({ page }) => {

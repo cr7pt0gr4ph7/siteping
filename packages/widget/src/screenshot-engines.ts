@@ -17,6 +17,7 @@ export const isCustomEngine = (engine: ScreenshotEngine | undefined): engine is 
 /**
  * The engines to try, in order. Empty when screenshots are off, `html2canvas`
  * when `screenshotEngine` isn't set. An invalid one is skipped with a warning.
+ * Give the list to {@link disposeScreenshotEngines} in the end.
  */
 export function resolveScreenshotEngines(
   enabled: boolean | undefined,
@@ -24,17 +25,22 @@ export function resolveScreenshotEngines(
 ): ScreenshotEngine[] {
   if (!enabled) return [];
   const engines: readonly ScreenshotEngine[] = [setting ?? { engine: "html2canvas" as const }].flat();
-  return engines.filter((engine) => {
+  return engines.flatMap((engine) => {
     // Plain JS may pass anything.
-    if (isCustomEngine(engine) || isBuiltIn(engine)) return true;
+    if (isCustomEngine(engine)) return engine;
+    // A copy: widgets that share a configuration don't share the engine made from it.
+    if (isBuiltIn(engine)) return { ...engine };
     console.warn("[siteping] Invalid screenshotEngine entry, skipped:", engine);
-    return false;
+    return [];
   });
 }
 
+/** A built-in engine, once made. `dispose` lets go of what it keeps between two images. */
+type CreatedEngine = CustomScreenshotEngine & { dispose?: () => void };
+
 /** Makes a built-in engine from its options. */
 type Factories = {
-  [Name in ScreenshotEngineName]: (options?: ScreenshotEngineOptions[Name]) => CustomScreenshotEngine;
+  [Name in ScreenshotEngineName]: (options?: ScreenshotEngineOptions[Name]) => CreatedEngine;
 };
 
 /** Each built-in engine is a package of its own, loaded on first use. */
@@ -50,13 +56,30 @@ async function load<Name extends ScreenshotEngineName>(name: Name): Promise<Fact
   return factory;
 }
 
+/** The engine made from each entry of a list, kept from one image to the next. */
+const created = new WeakMap<object, CreatedEngine>();
+
 /** Synchronous once the engine is loaded. */
-function createEngine<Name extends ScreenshotEngineName>({
-  engine,
-  options,
-}: BuiltInScreenshotEngine<Name>): CustomScreenshotEngine | Promise<CustomScreenshotEngine> {
-  const factory = loaded[engine];
-  return factory ? factory(options) : load(engine).then((create) => create(options));
+function builtInEngine<Name extends ScreenshotEngineName>(
+  entry: BuiltInScreenshotEngine<Name>,
+): CreatedEngine | Promise<CreatedEngine> {
+  const create = (factory: Factories[Name]): CreatedEngine => {
+    const engine = created.get(entry) ?? factory(entry.options);
+    created.set(entry, engine);
+    return engine;
+  };
+  const factory = loaded[entry.engine];
+  return factory ? create(factory) : load(entry.engine).then(create);
+}
+
+/** Empties the list, so that an image being taken tries no further engine, and ends what the engines keep. */
+export function disposeScreenshotEngines(engines: ScreenshotEngine[]): void {
+  for (const entry of engines.splice(0)) {
+    if (isCustomEngine(entry)) continue;
+    created.get(entry)?.dispose?.();
+    // One still being downloaded for an image must not open a prompt anymore.
+    created.set(entry, { onScreenshot: () => null });
+  }
 }
 
 /**
@@ -83,9 +106,9 @@ function ignoreElement(node: object): boolean {
 }
 
 async function runEngine(resolved: ScreenshotEngine, rect: DOMRect): Promise<ScreenshotResult | null> {
-  const created = isCustomEngine(resolved) ? resolved : createEngine(resolved);
+  const ready = isCustomEngine(resolved) ? resolved : builtInEngine(resolved);
   // No wait without a download: the prompt only opens on the visitor's click.
-  const engine = created instanceof Promise ? await created : created;
+  const engine = ready instanceof Promise ? await ready : ready;
   const result = await engine.onScreenshot({ rect, ignoreElement, isWidgetElement });
   if (!result) return null;
   const { checkScreenshotResult } = await import("./screenshot-result.js");
