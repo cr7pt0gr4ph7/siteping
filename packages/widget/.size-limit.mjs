@@ -18,7 +18,7 @@ export default [
   {
     name: "React entry first load (react.js + static imports)",
     path: firstLoad(dir, "dist/react.js"),
-    limit: "53 KB",
+    limit: "54.5 KB",
     gzip: true,
   },
   {

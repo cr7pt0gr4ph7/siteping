@@ -270,6 +270,37 @@ export interface SitepingBaseConfig {
    */
   defaultPanelScope?: "page" | "all" | undefined;
   /**
+   * Whether "Go to annotation" can take the reviewer to an annotation on
+   * another page. A function receives the annotation's page `url`, as
+   * `getPageScope()` recorded it (the pathname by default), and its
+   * `feedbackId`, and returns whether to show the button for it.
+   *
+   * - `false` (default): no navigation. The button only shows for the current
+   *   page's feedback, or, under `scopeAnnotationsByUrl: false`, for every
+   *   feedback, whose anchor it then looks for on the current page.
+   * - `true`: every annotation with a non-empty URL on the current origin can
+   *   be navigated to.
+   * - function: also asked about URLs on another origin, which it may allow.
+   *
+   * Feedback is visitor input: a URL that isn't http(s) once resolved against
+   * the page (`javascript:`, `data:`…), or that holds a username or password,
+   * is never navigated to, nor passed to the function. A function has to rule
+   * out other sites itself: `//example.com` starts with a `/` too.
+   */
+  canNavigateToPage?: boolean | ((options: { url: string; feedbackId: string }) => boolean) | undefined;
+  /**
+   * Performs the navigation when "Go to annotation" is used on an annotation
+   * of another page that `canNavigateToPage` allows, e.g. through a
+   * client-side router. Receives the same `url` and `feedbackId` as
+   * `canNavigateToPage`.
+   *
+   * Defaults to a full page load of `url`. With `deepLink` enabled, it loads
+   * a link to the feedback, which opens there:
+   * `<url>#siteping=<id>,navigate=1`, or `<url>?siteping=<id>,navigate=1`
+   * when `deepLink` only allows query links.
+   */
+  navigateToPage?: ((options: { url: string; feedbackId: string }) => void) | undefined;
+  /**
    * When true (default), the page shows a marker for closed feedback too:
    * a check for `resolved`, a slash for `wont_fix`. Set to `false` to keep
    * only open feedback (`open`, `in_progress`) on the page: the markers'
@@ -494,8 +525,8 @@ export interface SitepingBaseConfig {
    * because a store in `store` mode may throw its own errors, which reach
    * here unchanged.
    *
-   * Also receives whatever a `panelActions` callback throws or rejects with
-   * (non-`Error` values are wrapped). Those host failures are not API
+   * Also receives whatever a `panelActions` callback, `canNavigateToPage` or
+   * `navigateToPage` throws or rejects with (non-`Error` values are wrapped). Those host failures are not API
    * failures, so they are not emitted on the public `feedback:error` event.
    * The widget has no UI for them, so they are also always logged with
    * `console.error`, whether or not `onError` is set.
