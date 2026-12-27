@@ -471,7 +471,6 @@ export class Popup {
     style.boxShadow = this.sheet
       ? `0 -0.5px 0 ${surface.hairline}, 0 -10px 40px rgba(0, 0, 0, 0.16)`
       : `inset 0 0.5px 0 ${surface.edge}, ${surface.shadowCard}`;
-    style.cursor = this.sheet ? "" : "grab";
     // A finger on the card drags it instead of scrolling the page.
     style.touchAction = this.sheet ? "" : "none";
     this.insets = insets;
@@ -569,7 +568,7 @@ export class Popup {
   private endDrag(): void {
     if (!this.drag) return;
     this.drag = null;
-    this.root.style.cursor = "grab";
+    this.root.style.cursor = "";
   }
 
   /** Whether a press lands on the card's background: not on a control, nor on its scrollbar. */

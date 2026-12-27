@@ -1679,7 +1679,7 @@ describe("Popup dragging", () => {
   it("follows the pointer from its background, until the release", () => {
     void popup.show(makeBounds());
     expect(position()).toEqual(["100px", "158px"]);
-    expect(el.style.cursor).toBe("grab");
+    expect(el.style.cursor).toBe("");
 
     fire("pointerdown", el, 110, 165);
     expect(el.style.cursor).toBe("grabbing");
@@ -1687,7 +1687,7 @@ describe("Popup dragging", () => {
     expect(position()).toEqual(["300px", "258px"]);
 
     fire("pointerup", el, 310, 265);
-    expect(el.style.cursor).toBe("grab");
+    expect(el.style.cursor).toBe("");
     fire("pointermove", el, 400, 400);
     expect(position()).toEqual(["300px", "258px"]);
   });
@@ -1752,8 +1752,8 @@ describe("Popup dragging", () => {
   it("leaves the phone sheet docked", () => {
     mockMediaQueries(PHONE_MEDIA);
     void popup.show(makeBounds());
-    expect(el.style.cursor).toBe("");
     fire("pointerdown", el, 110, 700);
+    expect(el.style.cursor).toBe("");
     fire("pointermove", el, 310, 265);
     expect(position()).toEqual(["0px", "auto"]);
   });
