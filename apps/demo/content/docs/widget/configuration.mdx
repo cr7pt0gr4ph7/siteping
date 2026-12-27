@@ -81,15 +81,16 @@ deepLink: { query: false }
 
 Both are on by default. Once you enable one, with `true` or an object, the other is off unless you enable it too. The dashboard's "Open on page" links and the issue trackers' use the query string.
 
-A suffix after the id controls the panel:
+Suffixes after the id control the panel and the address bar. Combine them in any order:
 
 - `<id>,panel=0` scrolls to the annotation and leaves the panel closed. `,panel=1` opens it, like the id alone.
 - `<id>,navigate=1` acts like *Go to annotation*: the panel opens on desktop and stays out of the way on phones, where one already open closes. A `panel` suffix wins over it.
+- `<id>,param=strip` removes the link from the address bar once the annotation is shown, and `,param=keep` leaves it there. By default, a fragment link is removed and a query link stays. The rest of the URL doesn't change, and back and forward keep working.
 
 The two kinds of link differ in when they are followed:
 
 - **Query string**: on first load only. For route changes, call `focusFeedback()`.
-- **Fragment**: also after the first load, when the fragment changes or a client-side navigation (see `watchNavigation`) leads to such a URL. It never reaches your server. Once the annotation is shown, the link is removed from the address bar; back and forward keep working. Not for links inside a hash router's route (`#/orders?siteping=<id>`).
+- **Fragment**: also after the first load, when the fragment changes or a client-side navigation (see `watchNavigation`) leads to such a URL. It never reaches your server. Not for links inside a hash router's route (`#/orders?siteping=<id>`).
 
 ## Reviewer mode
 

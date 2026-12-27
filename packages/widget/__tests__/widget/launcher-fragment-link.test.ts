@@ -280,6 +280,72 @@ describe("launcher: fragment links", () => {
       expect(window.location.search + window.location.hash).toBe(`?siteping=${first}#top`);
     });
 
+    it.each([
+      { url: "/?a=b%20c&siteping=ID,param=strip&d#top", left: "/?a=b%20c&d#top" },
+      { url: "/?siteping=ID,panel=0,param=strip", left: "/" },
+      { url: "/?siteping=ID,param=keep", left: "/?siteping=ID,param=keep" },
+      { url: "/?siteping=ID,param=other", left: "/?siteping=ID,param=other" },
+      { url: "/?q=1#siteping=ID,param=strip", left: "/?q=1" },
+      { url: "/#siteping=ID,param=keep,panel=0", left: "/#siteping=ID,param=keep,panel=0" },
+      { url: "/#siteping=ID,param=other", left: "/" },
+      // Only the link that was followed
+      { url: "/?siteping=nope,param=strip#siteping=ID", left: "/?siteping=nope,param=strip" },
+    ])("leaves $left of $url", async ({ url, left }) => {
+      const entries = window.history.length;
+      window.history.replaceState({ router: 1 }, "", url.replace("ID", first));
+      start({ deepLink: true });
+
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      await idle();
+      expect(pinScrolls).toEqual([first]);
+      expect(window.location.href).toBe(new URL(left.replace("ID", first), window.location.origin).href);
+      expect(window.history.state).toEqual({ router: 1 });
+      expect(window.history.length).toBe(entries);
+    });
+
+    it.each([
+      ",panel=0,navigate=1,param=strip",
+      ",panel=0,param=strip,navigate=1",
+      ",navigate=1,panel=0,param=strip",
+      ",navigate=1,param=strip,panel=0",
+      ",param=strip,panel=0,navigate=1",
+      ",param=strip,navigate=1,panel=0",
+    ])("reads the suffixes in any order: %s", async (suffixes) => {
+      window.history.replaceState(null, "", `/?siteping=${first}${suffixes}`);
+      start({ deepLink: true });
+      await vi.waitFor(() => expect(pinScrolls).toEqual([first]));
+      await idle();
+      // `panel` wins over `navigate`, which would open it on desktop
+      expect(panelOpen()).toBe(false);
+      expect(window.location.search).toBe("");
+    });
+
+    it("strips the query's link of a closed feedback without a marker, and not of an unknown one", async () => {
+      window.history.replaceState(null, "", `/?siteping=${closed},param=strip`);
+      start({ showClosedMarkers: false, deepLink: true });
+      await vi.waitFor(() => expect(window.location.search).toBe(""));
+      await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
+      expect(highlights()).toHaveLength(1);
+      instance!.destroy();
+
+      window.history.replaceState(null, "", "/?siteping=nope,param=strip");
+      start({ deepLink: true });
+      await idle();
+      expect(window.location.search).toBe("?siteping=nope,param=strip");
+    });
+
+    it("follows the next fragment link after a kept one", async () => {
+      start();
+      await vi.waitFor(() => expect(pin(first)).not.toBeNull());
+      for (const id of [first, second]) {
+        window.location.hash = `siteping=${id},panel=0,param=keep`;
+        await vi.waitFor(() => expect(pinScrolls.at(-1)).toBe(id));
+        await idle();
+        expect(window.location.hash).toBe(`#siteping=${id},panel=0,param=keep`);
+      }
+      expect(pinScrolls).toEqual([first, second]);
+    });
+
     it.each([true, false])("can be followed again, once per click (watchNavigation: %s)", async (watchNavigation) => {
       start({ watchNavigation });
       await vi.waitFor(() => expect(pin(first)).not.toBeNull());

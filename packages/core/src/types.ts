@@ -375,6 +375,12 @@ export interface SitepingBaseConfig {
    * to the annotation, with the panel open on desktop and hidden on phones,
    * where it would cover the page. An explicit `panel` suffix decides over it.
    *
+   * Once the annotation is shown, a fragment link is removed from the URL and
+   * a query link stays. Append `,param=strip` to remove the parameter, or
+   * `,param=keep` to leave it, whichever of the two the link uses.
+   *
+   * These suffixes combine in any order.
+   *
    * - `false` / `undefined` (default): no URL parsing. Existing behavior
    *   unchanged, no host URL inspection.
    * - `true`: query string and fragment, under the parameter name `siteping`.
@@ -395,8 +401,9 @@ export interface SitepingBaseConfig {
    * `watchNavigation` is `false`, when a client-side navigation leads to a URL
    * that carries one. The parameter may sit among others
    * (`#tab=2&siteping=<id>`), but not inside a hash router's route
-   * (`#/orders?siteping=<id>`). Once the annotation is shown, the parameter is
-   * removed from the URL, the rest of the fragment kept. The history entry is
+   * (`#/orders?siteping=<id>`).
+   *
+   * Removing a link leaves the rest of the URL as it was. The history entry is
    * replaced, so back and forward still work, but returning to it doesn't
    * focus the feedback again. A link that matches no feedback stays.
    */

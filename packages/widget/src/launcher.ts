@@ -132,26 +132,30 @@ function isLocalPage(): boolean {
   return host === "" || host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]";
 }
 
+/** The part of the URL a link sits in. */
+type LinkPart = "search" | "hash";
+
 interface NormalisedLink {
   enabled: boolean;
   param: string;
 }
 
 /**
- * Resolve `SitepingConfig.deepLink` into its two methods.
+ * Resolve `SitepingConfig.deepLink` into its two methods, keyed by the part of
+ * the URL they read: `query` is `location.search`, `fragment` is `location.hash`.
  *
  * - `undefined` / `false` → both disabled, no URL parsing.
  * - `true` → both enabled, with the default param name `siteping`.
  * - object → a method left out is enabled unless the other one is explicitly.
  */
-function normaliseDeepLinkOptions(value: SitepingConfig["deepLink"]): Record<"query" | "fragment", NormalisedLink> {
+function normaliseDeepLinkOptions(value: SitepingConfig["deepLink"]): Record<LinkPart, NormalisedLink> {
   const { param = "siteping", query, fragment } = typeof value === "object" ? value : {};
   const byDefault = !!value && !query && !fragment;
   const resolve = (method: typeof query): NormalisedLink => ({
     enabled: method === undefined ? byDefault : !!method,
     param: (typeof method === "object" && method.param) || param,
   });
-  return { query: resolve(query), fragment: resolve(fragment) };
+  return { search: resolve(query), hash: resolve(fragment) };
 }
 
 /** The link value under `param` in a query string or fragment, empty when absent or disabled. */
@@ -698,21 +702,21 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // Likewise `showClosedMarkers: false` asks for the open statuses only.
   const initialScope = getScope();
   const initialOptions = markerQuery(initialScope, markerFilter);
-  const { query: queryLinkOpts, fragment: fragmentLinkOpts } = normaliseDeepLinkOptions(config.deepLink);
-  const readFragmentLink = (): string => readLink(window.location.hash.slice(1), fragmentLinkOpts);
+  const linkOpts = normaliseDeepLinkOptions(config.deepLink);
+  const currentLink = (part: LinkPart): string => readLink(window.location[part].slice(1), linkOpts[part]);
 
   // The last fragment link followed, and whether it was then dropped from the URL
-  let lastFragmentLink = readFragmentLink();
+  let lastFragmentLink = currentLink("hash");
   let dropped = false;
   /**
-   * Take a followed `link` out of the URL's fragment, in place: the history
+   * Take a followed `link` out of its part of the URL, in place: the history
    * keeps its entries, and its state, which routers store their own data in.
    */
-  const dropFragmentLink = (link: string): void => {
-    if (link !== readFragmentLink()) return;
-    dropped = true;
+  const dropLink = (link: string, part: LinkPart): void => {
+    if (link !== currentLink(part)) return;
+    if (part === "hash") dropped = true;
     const url = new URL(window.location.href);
-    url.hash = withoutLink(url.hash.slice(1), fragmentLinkOpts.param);
+    url[part] = withoutLink(url[part].slice(1), linkOpts[part].param);
     window.history.replaceState(window.history.state, "", url);
   };
 
@@ -721,16 +725,19 @@ export function launch(config: SitepingConfig): SitepingInstance {
    * `<id>,panel=0` to leave the panel closed. `<id>,navigate=1` acts as "Go
    * to annotation" does: the panel shows on desktop, but not on phones, where
    * its sheet would cover the page, and closes if it was open. An explicit
-   * `panel` wins. Call it once the page's markers are rendered.
+   * `panel` wins. A followed fragment link is dropped from the URL and a query
+   * link stays, unless `,param=keep` or `,param=strip` says otherwise.
+   * Call it once the page's markers are rendered.
    * Failures are non-fatal: an unknown ID just leaves the page as the user
    * found it.
    */
-  const followLink = (link: string): void => {
-    const focusId = link.replace(/(,(panel|navigate)=[^,]*)+$/, "");
+  const followLink = (link: string, part: LinkPart): void => {
+    const focusId = link.replace(/(,(panel|navigate|param)=[^,]*)+$/, "");
     if (!focusId) return;
     const flags = link.slice(focusId.length);
     const hidePanel = flags.includes(",navigate=1") && !flags.includes(",panel=") && isCompactViewport();
     const keepClosed = hidePanel || flags.includes(",panel=0");
+    const strip = part === "hash" ? !flags.includes(",param=keep") : flags.includes(",param=strip");
     const scope = getScope();
     const generation = markerGeneration;
     const wasOpen = panelInstance?.isCurrentlyOpen;
@@ -749,7 +756,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
     const showPanel = () => {
       if (!keepClosed) openDetail();
       else if (hidePanel) panelInstance?.close();
-      dropFragmentLink(link);
+      if (strip) dropLink(link, part);
     };
     if (matched) {
       showPanel();
@@ -786,7 +793,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
   // can be followed again, unless `replaced` puts it back: a router rewriting
   // the URL it remembers (Next.js on a refresh) isn't a visitor's navigation.
   const followFragment = async (pageChanged: boolean, replaced = false): Promise<void> => {
-    const link = readFragmentLink();
+    const link = currentLink("hash");
     if (!link && dropped) return;
     const isNew = pageChanged || link !== lastFragmentLink || (dropped && !replaced);
     lastFragmentLink = link;
@@ -798,10 +805,10 @@ export function launch(config: SitepingConfig): SitepingInstance {
       load = markersLoad;
       await load.catch(() => {});
     }
-    if (!destroyed && link === readFragmentLink()) followLink(link);
+    if (!destroyed && link === currentLink("hash")) followLink(link, "hash");
   };
   const onHashChange = (): void => void followFragment(false);
-  if (fragmentLinkOpts.enabled) window.addEventListener("hashchange", onHashChange);
+  if (linkOpts.hash.enabled) window.addEventListener("hashchange", onHashChange);
 
   // Claim a generation for the initial load so a navigation that fires while
   // this fetch is in flight (doRefresh bumps the counter) supersedes it — the
@@ -821,7 +828,8 @@ export function launch(config: SitepingConfig): SitepingInstance {
       markers.render(pageMarkers(feedbacks, initialScope, markerFilter));
       // Apply deeplink focus once markers exist; the fragment names the more
       // specific target when the URL holds both links.
-      followLink(readFragmentLink() || readLink(window.location.search, queryLinkOpts));
+      const part = currentLink("hash") ? "hash" : "search";
+      followLink(currentLink(part), part);
     })
     .catch((err) => {
       log("Failed to load initial markers:", err);

@@ -81,15 +81,16 @@ deepLink: { query: false }
 
 Les deux sont actifs par défaut. Dès que vous en activez un, avec `true` ou un objet, l'autre est désactivé, sauf si vous l'activez aussi. Les liens « Ouvrir sur la page » du dashboard et ceux des outils de suivi passent par la query string.
 
-Un suffixe après l'identifiant pilote le panneau :
+Des suffixes après l'identifiant pilotent le panneau et la barre d'adresse. Combinez-les dans n'importe quel ordre :
 
 - `<id>,panel=0` fait défiler jusqu'à l'annotation et laisse le panneau fermé. `,panel=1` l'ouvre, comme l'identifiant seul.
 - `<id>,navigate=1` agit comme *Aller à l'annotation* : le panneau s'ouvre sur ordinateur et laisse la place à la page sur téléphone, où un panneau déjà ouvert se ferme. Un suffixe `panel` l'emporte.
+- `<id>,param=strip` retire le lien de la barre d'adresse une fois l'annotation affichée, et `,param=keep` l'y laisse. Par défaut, un lien par fragment est retiré et un lien par query string reste. Le reste de l'URL ne change pas, et les boutons précédent et suivant fonctionnent toujours.
 
 Les deux types de lien ne sont pas suivis au même moment :
 
 - **Query string** : au premier chargement uniquement. Pour les changements de route, appelez `focusFeedback()`.
-- **Fragment** : aussi après le premier chargement, quand le fragment change ou qu'une navigation côté client (voir `watchNavigation`) mène à une telle URL. Il n'atteint jamais votre serveur. Une fois l'annotation affichée, le lien est retiré de la barre d'adresse ; les boutons précédent et suivant fonctionnent toujours. Pas pour les liens à l'intérieur d'une route d'un routeur par hash (`#/commandes?siteping=<id>`).
+- **Fragment** : aussi après le premier chargement, quand le fragment change ou qu'une navigation côté client (voir `watchNavigation`) mène à une telle URL. Il n'atteint jamais votre serveur. Pas pour les liens à l'intérieur d'une route d'un routeur par hash (`#/commandes?siteping=<id>`).
 
 ## Mode relecteur
 

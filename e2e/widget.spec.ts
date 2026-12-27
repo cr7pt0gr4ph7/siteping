@@ -1539,6 +1539,27 @@ test.describe("Go to annotation", () => {
     await expect(page).toHaveURL(`${base}#two`);
   });
 
+  test("param=strip removes a followed query link from the URL, the rest kept", async ({ page, browserName }) => {
+    const project = `e2e-${browserName}-link-strip`;
+    const anchor = { cssSelector: "#target-element", xpath: "/html/body/div[2]/p", textSnippet: "", elementTag: "P" };
+    await seed(page, project, anchor);
+    const pin = page.locator("#siteping-markers [data-feedback-id]");
+    await expect(pin).toBeVisible();
+    const id = await pin.getAttribute("data-feedback-id");
+    await page.evaluate(
+      async ([projectName, feedbackId]) => {
+        (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+        window.history.replaceState(null, "", `/?project=${projectName}&siteping=${feedbackId},param=strip#top`);
+        const { initSiteping } = await import("/widget.js" as string);
+        initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, deepLink: true });
+      },
+      [project, id],
+    );
+
+    await expect(page.locator(".sp-detail--visible")).toContainText("Go to annotation feedback");
+    await expect(page).toHaveURL(`http://localhost:3999/?project=${project}#top`);
+  });
+
   test("a deep link highlights its annotation, with the panel open too", async ({ page, browserName }) => {
     const project = `e2e-${browserName}-link-highlight`;
     await seed(page, project, {
