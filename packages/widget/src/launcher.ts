@@ -561,8 +561,13 @@ export function launch(config: SitepingConfig): SitepingInstance {
     }
   });
 
-  const annotator = new Annotator(colors, bus, t, config.enableScreenshot ?? false, () =>
-    focusTracker.getLastPageFocus(),
+  const annotator = new Annotator(
+    colors,
+    bus,
+    t,
+    config.enableScreenshot,
+    () => focusTracker.getLastPageFocus(),
+    config.screenshotEngine,
   );
 
   let onContextMenu: ((e: MouseEvent) => void) | null = null;
@@ -635,7 +640,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
     }
     submitting = true;
     try {
-      const { annotation, type, message, clientId, screenshotDataUrl, screenshotRegion } = data;
+      const { annotation, type, message, clientId, screenshotDataUrl, screenshotRegion, screenshotEngine } = data;
 
       const identity = await resolveIdentity(true);
       if (!identity) {
@@ -680,6 +685,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
         clientId,
         screenshotDataUrl: screenshotDataUrl ?? null,
         screenshotRegion: screenshotRegion ?? null,
+        screenshotEngine: screenshotEngine ?? null,
         diagnostics,
       };
 
