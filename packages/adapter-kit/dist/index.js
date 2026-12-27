@@ -21,7 +21,36 @@ import {
   toFeedbackUpdate,
   toStorableText,
   toStorableValue
-} from "./chunk-R7Q3QN4M.js";
+} from "./chunk-SJZPERU7.js";
+
+// ../core/src/feedback-context.ts
+var DEFAULT_MAX_CONTEXT_BYTES = 16 * 1024;
+var MAX_CONTEXT_DEPTH = 64;
+function isDeeperThan(value, levels) {
+  if (typeof value !== "object" || value === null) return false;
+  if (levels === 0) return true;
+  return Object.values(value).some((item) => isDeeperThan(item, levels - 1));
+}
+function createContextGuard(maxContextBytes = DEFAULT_MAX_CONTEXT_BYTES) {
+  if (maxContextBytes !== Number.POSITIVE_INFINITY && !(Number.isSafeInteger(maxContextBytes) && maxContextBytes > 0)) {
+    throw new RangeError(
+      `[siteping] \`maxContextBytes\` must be a positive integer or Infinity, got ${maxContextBytes}`
+    );
+  }
+  return (context) => {
+    if (!context) return;
+    if (isDeeperThan(context, MAX_CONTEXT_DEPTH)) {
+      throw new StoreValueTooLongError(`The feedback's context nests more than ${MAX_CONTEXT_DEPTH} levels`);
+    }
+    if (maxContextBytes === Number.POSITIVE_INFINITY) return;
+    const bytes = new TextEncoder().encode(JSON.stringify(context)).byteLength;
+    if (bytes > maxContextBytes) {
+      throw new StoreValueTooLongError(
+        `The feedback's context takes ${bytes} bytes, more than the store's \`maxContextBytes\` (${maxContextBytes})`
+      );
+    }
+  };
+}
 
 // ../core/src/filters.ts
 var DEFAULT_PAGE_LIMIT = 50;
@@ -117,10 +146,12 @@ function buildFeedbackRecord(input, ctx) {
     ),
     screenshotUrl: input.screenshotDataUrl ?? null,
     screenshotRegion: input.screenshotRegion ?? null,
-    diagnostics: input.diagnostics ?? null
+    diagnostics: input.diagnostics ?? null,
+    context: input.context ?? null
   };
 }
 function createCollectionStore(backend) {
+  const checkContext = createContextGuard(backend.maxContextBytes);
   let tail = Promise.resolve();
   function mutate(mutation) {
     const result = tail.then(() => {
@@ -132,6 +163,7 @@ function createCollectionStore(backend) {
     return result;
   }
   const createFeedbackIfAbsent = (data) => mutate(async (feedbacks) => {
+    checkContext(data.context);
     const existing = feedbacks.find((f) => f.clientId === data.clientId);
     if (existing) return { feedback: existing, created: false };
     const record = buildFeedbackRecord(data, {
@@ -220,10 +252,12 @@ export {
   CLOSED_FEEDBACK_STATUSES,
   COMMENT_AUTHOR_ROLES,
   CONSOLE_DIAGNOSTIC_LEVELS,
+  DEFAULT_MAX_CONTEXT_BYTES,
   DEFAULT_PAGE_LIMIT,
   FEEDBACK_STATUSES,
   FEEDBACK_TYPES,
   MAX_COMMENTS_PER_FEEDBACK,
+  MAX_CONTEXT_DEPTH,
   MAX_PAGE_LIMIT,
   OPEN_FEEDBACK_STATUSES,
   StoreDuplicateError,
@@ -237,6 +271,7 @@ export {
   buildFeedbackRecord,
   clampPagination,
   createCollectionStore,
+  createContextGuard,
   flattenAnnotation,
   isClosedStatus,
   isStoreDuplicate,

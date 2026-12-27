@@ -12410,6 +12410,7 @@ var _SITEPING_MODELS = {
       screenshotUrl: { type: "String", optional: true, nativeType: "Text", maxLength: 15e5 },
       screenshotRegion: { type: "Json", optional: true },
       diagnostics: { type: "Json", optional: true },
+      context: { type: "Json", optional: true },
       viewport: { type: "String", maxLength: 50 },
       userAgent: { type: "String", maxLength: 500 },
       authorName: { type: "String", maxLength: IDENTITY_FIELD_MAX_LENGTH },
@@ -12790,7 +12791,7 @@ var JSON_COLUMNS = Object.entries(SITEPING_MODELS).flatMap(
 var UNSUPPORTED_PROVIDERS = /* @__PURE__ */ new Map([
   [
     "sqlserver",
-    `SQL Server is not supported: Prisma's SQL Server connector has no Json type, which ${JSON_COLUMNS.join(" and ")} use.`
+    `SQL Server is not supported: Prisma's SQL Server connector has no Json type, which ${new Intl.ListFormat("en").format(JSON_COLUMNS)} use.`
   ],
   [
     "mongodb",

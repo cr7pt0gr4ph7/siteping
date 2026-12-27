@@ -78,6 +78,12 @@ export interface CollectionStoreBackend {
      * gains them — over storage never written for them — on an engine update.
      */
     comments?: boolean | undefined;
+    /**
+     * Largest `context` a feedback may carry, in bytes of serialized JSON:
+     * 16 KiB by default, `Infinity` for no limit. A larger one is refused with
+     * `StoreValueTooLongError`. Expose it as an option of your store.
+     */
+    maxContextBytes?: number | undefined;
 }
 /**
  * A `SitepingStore` with the optional `verifyProjectOwnership` guaranteed —
@@ -101,7 +107,8 @@ export type CollectionStore = SitepingStore & Required<Pick<SitepingStore, "veri
  * and the record carries an inline screenshot, the engine retries once
  * without the screenshot (by far the heaviest field) so the text feedback
  * survives a storage-quota hit; if that also fails, the error propagates —
- * returning the record would claim a success that was never persisted.
+ * returning the record would claim a success that was never persisted. A
+ * `context` over `maxContextBytes` is refused with `StoreValueTooLongError`.
  *
  * Mutations (`createFeedbackIfAbsent`, `createFeedback`, `updateFeedback`,
  * `deleteFeedback`, `deleteAllFeedbacks`, `addComment`, `addCommentIfAbsent`,

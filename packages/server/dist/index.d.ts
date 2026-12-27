@@ -1,5 +1,5 @@
 import { Prettify, Serialized, FeedbackRecord, CommentResponse, CommentRecord, SitepingStore, FeedbackCreateInput, CommentPayload, SitepingLogger, FeedbackStatus, FeedbackType } from './siteping-core.js';
-export { CommentCreateInput, CommentCreateOutcome, CommentPayload, CommentRecord, CommentResponse, DiagnosticsSnapshot, FeedbackCreateInput, FeedbackListPermissions, FeedbackPermissions, FeedbackRecord, FeedbackResponse, FeedbackResponseList, FeedbackStatus, FeedbackType, SITEPING_PROTOCOL_VERSION, ScreenshotRegion, SitepingCapabilities, SitepingConfigErrorCode, SitepingLogger, SitepingStore, isSitepingConfigError } from './siteping-core.js';
+export { CommentCreateInput, CommentCreateOutcome, CommentPayload, CommentRecord, CommentResponse, DiagnosticsSnapshot, FeedbackContext, FeedbackCreateInput, FeedbackListPermissions, FeedbackPermissions, FeedbackRecord, FeedbackResponse, FeedbackResponseList, FeedbackStatus, FeedbackType, SITEPING_PROTOCOL_VERSION, ScreenshotRegion, SitepingCapabilities, SitepingConfigErrorCode, SitepingLogger, SitepingStore, isSitepingConfigError } from './siteping-core.js';
 
 /**
  * Outgoing webhook notifications.
@@ -369,7 +369,9 @@ interface SitepingHandlerBaseOptions<Principal> {
     /**
      * Rewrite the validated input before it is stored: impose the project or
      * the author from the session, redact secrets from free text, drop fields
-     * you do not keep. Runs before `access.authorize`, which sees the effective
+     * you do not keep. `input.context` holds whatever JSON object the client
+     * sent, or null: validate it, strip keys and add your own here, before the
+     * store checks its size. Runs before `access.authorize`, which sees the effective
      * `projectName`. A throw answers a logged 500 and stores nothing.
      */
     beforeCreate?(input: FeedbackCreateInput, context: SitepingRequestContext<Principal>): FeedbackCreateInput | Promise<FeedbackCreateInput>;

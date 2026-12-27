@@ -26,6 +26,12 @@ interface PrismaModelDelegate {
     delete(args: unknown): Promise<unknown>;
     deleteMany(args: unknown): Promise<unknown>;
     count(args: unknown): Promise<number>;
+    /**
+     * The model's field references, one per column, which Prisma 5 and later put
+     * on every generated delegate. `PrismaStore` reads them to leave out a
+     * column that the client's schema doesn't have yet.
+     */
+    readonly fields?: object | undefined;
 }
 /**
  * Minimal Prisma client shape expected by this adapter.
@@ -76,6 +82,12 @@ interface PrismaStoreOptions {
      * logger that throws or rejects never fails the store.
      */
     logger?: SitepingWarnLogger | undefined;
+    /**
+     * Largest `context` a feedback may carry, in bytes of serialized JSON:
+     * 16 KiB by default, `Infinity` for no limit. A larger one is refused with
+     * `StoreValueTooLongError`, which the server answers with a 422.
+     */
+    maxContextBytes?: number | undefined;
 }
 /**
  * Prisma-backed implementation of `SitepingStore`.
@@ -101,6 +113,10 @@ declare class PrismaStore implements SitepingStore {
     private inlineFallbackWarned;
     /** @internal */
     private caseInsensitiveSearch;
+    private readonly checkContext;
+    /** Whether the client's schema has the `context` column: `sync` is never required within a major. */
+    private readonly hasContextColumn;
+    private missingContextColumnWarned;
     /** Read shape of every feedback query — with the thread once the client has the comment model. */
     private readonly include;
     /**
@@ -141,6 +157,11 @@ declare class PrismaStore implements SitepingStore {
      * store treats whatever it returns as final.
      */
     private uploadScreenshot;
+    /**
+     * `context`, or `null` through a client whose schema lacks its column: the
+     * feedback is saved without it rather than lost, with a one-time warning.
+     */
+    private keptContext;
     /** The data URL itself, without a storage — with a one-time warning so production operators notice. */
     private inlineScreenshot;
     /**
@@ -212,6 +233,8 @@ interface PrismaHandlerPrismaSource {
      * auto-detection and per-provider semantics.
      */
     caseInsensitiveSearch?: boolean;
+    /** Size limit of a feedback's `context` in the built-in `PrismaStore` — see `PrismaStoreOptions.maxContextBytes`. */
+    maxContextBytes?: number | undefined;
     /** Pass either `prisma` or `store`, never both. */
     store?: never;
 }
@@ -225,6 +248,8 @@ interface PrismaHandlerStoreSource {
     screenshotStorage?: never;
     /** `prisma` only: a custom store owns its search semantics. */
     caseInsensitiveSearch?: never;
+    /** `prisma` only: a custom store sets its own limit. */
+    maxContextBytes?: never;
 }
 /**
  * How the handler reaches its data: a Prisma client XOR any store. Options

@@ -2,7 +2,7 @@ import { SitepingTableNames, DrizzleStoreOptions, DrizzleStore } from './index.j
 export { DEFAULT_SITEPING_TABLE_NAMES, DrizzleStoreLogger } from './index.js';
 import * as drizzle_orm_pg_core from 'drizzle-orm/pg-core';
 import { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { ScreenshotRegion, DiagnosticsSnapshot } from './siteping-core.js';
+import { ScreenshotRegion, DiagnosticsSnapshot, FeedbackContext } from './siteping-core.js';
 export { FeedbackRecord, ScreenshotStorage, SitepingStore, StoreDuplicateError, StoreLimitError, StoreNotFoundError, StorePersistenceError, StoreValueTooLongError, isStoreDuplicate, isStoreLimit, isStoreNotFound, isStorePersistence, isStoreValueTooLong } from './siteping-core.js';
 
 /**
@@ -202,6 +202,25 @@ declare function createSitepingPgTables(names?: SitepingTableNames): {
                 generated: undefined;
             }, {}, {
                 $type: DiagnosticsSnapshot;
+            }>;
+            context: drizzle_orm_pg_core.PgColumn<{
+                name: "context";
+                tableName: string;
+                dataType: "json";
+                columnType: "PgJsonb";
+                data: FeedbackContext;
+                driverParam: unknown;
+                notNull: false;
+                hasDefault: false;
+                isPrimaryKey: false;
+                isAutoincrement: false;
+                hasRuntimeDefault: false;
+                enumValues: undefined;
+                baseColumn: never;
+                identity: undefined;
+                generated: undefined;
+            }, {}, {
+                $type: FeedbackContext;
             }>;
             viewport: drizzle_orm_pg_core.PgColumn<{
                 name: "viewport";

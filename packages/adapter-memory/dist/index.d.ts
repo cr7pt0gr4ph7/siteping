@@ -1,6 +1,14 @@
 import { SitepingStore, FeedbackCreateInput, FeedbackRecord, FeedbackCreateOutcome, FeedbackQuery, FeedbackPage, FeedbackUpdateInput, CommentCreateInput, CommentRecord, CommentCreateOutcome } from './siteping-core.js';
 export { SitepingStore, StoreDuplicateError, StoreLimitError, StoreNotFoundError, StorePersistenceError, StoreValueTooLongError, isStoreDuplicate, isStoreLimit, isStoreNotFound, isStorePersistence, isStoreValueTooLong } from './siteping-core.js';
 
+interface MemoryStoreOptions {
+    /**
+     * Largest `context` a feedback may carry, in bytes of serialized JSON:
+     * 16 KiB by default, `Infinity` for no limit. A larger one is refused with
+     * `StoreValueTooLongError`.
+     */
+    maxContextBytes?: number | undefined;
+}
 /**
  * In-memory `SitepingStore` implementation.
  *
@@ -28,6 +36,7 @@ declare class MemoryStore implements SitepingStore {
     private feedbacks;
     private idCounter;
     private readonly engine;
+    constructor(options?: MemoryStoreOptions);
     /** Throws `StoreDuplicateError` when a feedback with the same `clientId` exists. */
     createFeedback(data: FeedbackCreateInput): Promise<FeedbackRecord>;
     createFeedbackIfAbsent(data: FeedbackCreateInput): Promise<FeedbackCreateOutcome>;
@@ -45,3 +54,4 @@ declare class MemoryStore implements SitepingStore {
 }
 
 export { MemoryStore };
+export type { MemoryStoreOptions };

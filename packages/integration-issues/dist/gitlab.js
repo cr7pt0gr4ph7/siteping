@@ -3,14 +3,14 @@ import {
   checkPositiveInteger,
   checkTimeout,
   checkToken
-} from "./chunk-RCRPQUKL.js";
+} from "./chunk-U5LRLTZT.js";
 import {
   SITEPING_ISSUE_LABEL,
   TRACKER_MAX_LISTED_PAGES,
   UnlabelledIssueError,
   createJsonHttpClient,
   isClosedStatus
-} from "./chunk-WYVEUUUO.js";
+} from "./chunk-Y23ESSKN.js";
 
 // src/constants/gitlab.ts
 var GITLAB_API_BASE_URL = "https://gitlab.com/api/v4";

@@ -4,6 +4,12 @@ export { SitepingStore, StoreDuplicateError, StoreLimitError, StoreNotFoundError
 interface LocalStorageStoreOptions {
     /** localStorage key prefix — defaults to `'siteping_feedbacks'` */
     key?: string | undefined;
+    /**
+     * Largest `context` a feedback may carry, in bytes of serialized JSON:
+     * 16 KiB by default, `Infinity` for no limit. A larger one is refused with
+     * `StoreValueTooLongError`.
+     */
+    maxContextBytes?: number | undefined;
 }
 /**
  * Client-side `SitepingStore` implementation backed by `localStorage`.

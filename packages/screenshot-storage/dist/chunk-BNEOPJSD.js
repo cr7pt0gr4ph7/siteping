@@ -2,7 +2,7 @@ import {
   normalizeBaseUrl,
   safeDecodeURIComponent,
   warnUnlessHttps
-} from "./chunk-FOYP3CP2.js";
+} from "./chunk-O6NHTIHG.js";
 
 // src/core/public-url.ts
 function createPublicUrlMapping(publicBaseUrl) {
@@ -21,4 +21,4 @@ function createPublicUrlMapping(publicBaseUrl) {
 export {
   createPublicUrlMapping
 };
-//# sourceMappingURL=chunk-ES2Y7V6K.js.map
+//# sourceMappingURL=chunk-BNEOPJSD.js.map

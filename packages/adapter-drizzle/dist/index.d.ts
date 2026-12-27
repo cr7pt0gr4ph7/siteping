@@ -40,6 +40,12 @@ interface DrizzleStoreOptions {
      * `updatedAt` of status updates. Defaults to the system clock.
      */
     now?: (() => Date) | undefined;
+    /**
+     * Largest `context` a feedback may carry, in bytes of serialized JSON:
+     * 16 KiB by default, `Infinity` for no limit. A larger one is refused with
+     * `StoreValueTooLongError`, which the server answers with a 422.
+     */
+    maxContextBytes?: number | undefined;
 }
 
 export { DEFAULT_SITEPING_TABLE_NAMES };

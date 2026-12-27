@@ -25,9 +25,9 @@ import { SitepingConfig, SitepingInstance } from './siteping-core.js';
 /**
  * Initialise the SitePing widget for the lifetime of the calling component.
  *
- * Every callback, `identity` and `canNavigateToPage` follow re-renders: after a sign-in or a
- * sign-out, the next feedback or reply goes out as the new account. Other
- * options are read once, at mount.
+ * Every callback, `identity`, `context` and `canNavigateToPage` follow
+ * re-renders: after a sign-in or a sign-out, the next feedback or reply goes
+ * out as the new account. Other options are read once, at mount.
  *
  * Several components can call it (a layout and a page): they share one
  * widget, which stays mounted until the last of them unmounts. Like a second

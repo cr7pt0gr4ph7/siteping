@@ -4,8 +4,9 @@ import {
   isStoreLimit,
   isStoreNotFound,
   isStorePersistence,
+  isStoreValueTooLong,
   toStorableText
-} from "./chunk-R7Q3QN4M.js";
+} from "./chunk-SJZPERU7.js";
 
 // ../core/src/testing.ts
 import { beforeEach, describe, expect, it } from "vitest";
@@ -410,6 +411,35 @@ function testSitepingStore(factory, options) {
           expect(record?.diagnostics).toEqual(diagnostics);
         }
       });
+      it("context comes back as the object that was sent, and as null when omitted (when kept)", async () => {
+        const context = JSON.parse(
+          `{"version":"4.2.0","build":1204,"ratio":0.5,"beta":false,"tenant":null,"flags":["a",{"b":[]}],"nested":{"\xFC":"\xE9 \\"quoted\\""},
+            "$type":"DateTime","set":{"value":1},"__proto__":{"admin":true},"constructor":"x","":"empty key"}`
+        );
+        const created = await store.createFeedback(createInput({ clientId: "with-context", context }));
+        if (created.context === void 0) return;
+        const without = await store.createFeedback(createInput({ clientId: "without-context" }));
+        const empty = await store.createFeedback(createInput({ clientId: "empty-context", context: {} }));
+        for (const record of [created, ...await reread("with-context")]) {
+          expect(record?.context).toEqual(context);
+          expect(Object.keys(record?.context ?? {}).sort()).toEqual(Object.keys(context).sort());
+        }
+        for (const record of [without, ...await reread("without-context")]) {
+          expect(record?.context).toBeNull();
+        }
+        for (const record of [empty, ...await reread("empty-context")]) {
+          expect(record?.context).toEqual({});
+        }
+      });
+      it("refuses a context of several megabytes, or nested thousands of levels deep (when kept)", async () => {
+        const probe = await store.createFeedback(createInput({ clientId: "probe", context: { version: "1" } }));
+        if (probe.context === void 0) return;
+        const deep = JSON.parse(`{"a":${"[".repeat(1e5)}${"]".repeat(1e5)}}`);
+        for (const [clientId, context] of Object.entries({ large: { log: "x".repeat(4e6) }, deep })) {
+          await expect(store.createFeedback(createInput({ clientId, context }))).rejects.toSatisfy(isStoreValueTooLong);
+          expect(await store.findByClientId(clientId)).toBeNull();
+        }
+      });
       it("an update's status and resolvedAt are visible on re-read", async () => {
         const created = await store.createFeedback(createInput({ clientId: "update-me" }));
         const resolvedAt = /* @__PURE__ */ new Date("2026-01-15T10:00:00.000Z");
@@ -450,9 +480,15 @@ function testSitepingStore(factory, options) {
             clientId,
             message,
             annotations: [{ ...MINIMAL_ANNOTATION, textSnippet: "Pay\0", neighborText: "\uDE00 next" }],
-            diagnostics
+            diagnostics,
+            context: { "key \0": "value \uD83D" }
           })
         );
+        const [contextEntry] = Object.entries(created.context ?? {});
+        if (contextEntry) {
+          expectSentOrReplaced(contextEntry[0], "key \0");
+          expectSentOrReplaced(contextEntry[1], "value \uD83D");
+        }
         expectSentOrReplaced(created.clientId, clientId);
         expectSentOrReplaced(created.message, message);
         expectSentOrReplaced(created.annotations[0]?.textSnippet, "Pay\0");
@@ -465,6 +501,7 @@ function testSitepingStore(factory, options) {
         expect(found?.message).toBe(created.message);
         expect(found?.annotations).toEqual(created.annotations);
         expect(found?.diagnostics).toEqual(created.diagnostics);
+        expect(found?.context).toEqual(created.context);
         for (const search of ["a\0b", "\uD83D"]) {
           const { feedbacks } = await store.getFeedbacks({ projectName: "test-project", search });
           expect(feedbacks.map((f) => f.id)).toEqual([created.id]);

@@ -1,5 +1,5 @@
 import { SitepingHeadersOption, CommentRecord, CommentPermissions, FeedbackRecord, FeedbackStatus, FeedbackQuery, FeedbackPermissions, SitepingCapabilities, CommentCreateInput, FeedbackType, SitepingStore, SitepingTheme, SitepingLocale } from './siteping-core.js';
-export { BuiltinLocale, CommentCreateInput, CommentPermissions, CommentRecord, DiagnosticsSnapshot, FEEDBACK_STATUSES, FEEDBACK_TYPES, FeedbackPermissions, FeedbackQuery, FeedbackRecord, FeedbackStatus, FeedbackType, ScreenshotRegion, SitepingCapabilities, SitepingClientError, SitepingErrorCode, SitepingHeadersOption, SitepingLocale, SitepingStore, SitepingTheme, isClosedStatus, isSitepingError } from './siteping-core.js';
+export { BuiltinLocale, CommentCreateInput, CommentPermissions, CommentRecord, DiagnosticsSnapshot, FEEDBACK_STATUSES, FEEDBACK_TYPES, FeedbackContext, FeedbackPermissions, FeedbackQuery, FeedbackRecord, FeedbackStatus, FeedbackType, ScreenshotRegion, SitepingCapabilities, SitepingClientError, SitepingErrorCode, SitepingHeadersOption, SitepingLocale, SitepingStore, SitepingTheme, isClosedStatus, isSitepingError } from './siteping-core.js';
 import { ReactNode, ReactElement } from 'react';
 
 /**

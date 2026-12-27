@@ -111,7 +111,7 @@ function flattenAnnotation(ann) {
 var CONSOLE_DIAGNOSTIC_LEVELS = ["log", "info", "warn", "error"];
 var ANCHOR_ELEMENT_TAG_MAX = 191;
 var ANCHOR_ELEMENT_ID_MAX = 191;
-var SITEPING_PROTOCOL_VERSION = 1;
+var SITEPING_PROTOCOL_VERSION = 2;
 
 // src/constants.ts
 var PROTOCOL_HEADER = "X-Siteping-Protocol";
@@ -134,7 +134,7 @@ var ERROR_MESSAGES = {
   commentsUnsupported: "Comments are not supported by this store",
   tooManyComments: `Too many client comments on this feedback (max ${MAX_COMMENTS_PER_FEEDBACK})`,
   tooManyAnnotations: `Too many annotations (max ${MAX_ANNOTATIONS_PER_FEEDBACK})`,
-  valueTooLong: "A value is too long for this server's database",
+  valueTooLong: "A value is too long for this server to store",
   deletionAborted: "Deletion aborted: a linked resource could not be cleaned up",
   internalServerError: "Internal server error"
 };
@@ -318,7 +318,8 @@ var FEEDBACK_FIELDS = {
   updatedAt: true,
   screenshotUrl: true,
   screenshotRegion: true,
-  diagnostics: true
+  diagnostics: true,
+  context: true
 };
 var ANNOTATION_FIELDS = {
   id: true,
@@ -817,6 +818,7 @@ var screenshotRegionSchema = z2.object({
   wPct: z2.number().min(0).max(1),
   hPct: z2.number().min(0).max(1)
 });
+var contextSchema = z2.record(z2.string(), z2.unknown());
 var clientIdSchema = z2.string().min(1).max(CLIENT_ID_MAX_LENGTH).regex(/^[a-zA-Z0-9_-]+$/, "clientId must be alphanumeric (a-z, A-Z, 0-9, _, -)");
 var feedbackCreateSchema = z2.object({
   projectName: z2.string().min(1).max(PROJECT_NAME_MAX_LENGTH),
@@ -857,7 +859,9 @@ var feedbackCreateSchema = z2.object({
   // Optional console + failed-network snapshot. The widget only attaches
   // this when `captureDiagnostics` is enabled; null + omitted are both
   // accepted so existing clients keep working unchanged.
-  diagnostics: diagnosticsSchema.nullable().optional()
+  diagnostics: diagnosticsSchema.nullable().optional(),
+  // Optional application-specific data of the host (`SitepingConfig.context`).
+  context: contextSchema.nullable().optional()
 });
 var recordIdSchema = z2.string().min(1).max(200);
 var commentCreateSchema = z2.object({
@@ -979,7 +983,8 @@ function toCreateInput(data) {
     annotations: data.annotations.map(flattenAnnotation),
     screenshotDataUrl: data.screenshotDataUrl ?? null,
     screenshotRegion: data.screenshotRegion ?? null,
-    diagnostics: data.diagnostics ?? null
+    diagnostics: data.diagnostics ?? null,
+    context: data.context ?? null
   };
 }
 function createFeedbackOperation({

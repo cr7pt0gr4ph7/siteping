@@ -2,7 +2,7 @@ import { SitepingTableNames, DrizzleStoreOptions, DrizzleStore } from './index.c
 export { DEFAULT_SITEPING_TABLE_NAMES, DrizzleStoreLogger } from './index.cjs';
 import { LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as drizzle_orm_sqlite_core from 'drizzle-orm/sqlite-core';
-import { ScreenshotRegion, DiagnosticsSnapshot } from './siteping-core.cjs';
+import { ScreenshotRegion, DiagnosticsSnapshot, FeedbackContext } from './siteping-core.cjs';
 export { FeedbackRecord, ScreenshotStorage, SitepingStore, StoreDuplicateError, StoreLimitError, StoreNotFoundError, StorePersistenceError, StoreValueTooLongError, isStoreDuplicate, isStoreLimit, isStoreNotFound, isStorePersistence, isStoreValueTooLong } from './siteping-core.cjs';
 
 /**
@@ -215,6 +215,25 @@ declare function createSitepingSqliteTables(names?: SitepingTableNames): {
                 generated: undefined;
             }, {}, {
                 $type: DiagnosticsSnapshot;
+            }>;
+            context: drizzle_orm_sqlite_core.SQLiteColumn<{
+                name: "context";
+                tableName: string;
+                dataType: "json";
+                columnType: "SQLiteTextJson";
+                data: FeedbackContext;
+                driverParam: string;
+                notNull: false;
+                hasDefault: false;
+                isPrimaryKey: false;
+                isAutoincrement: false;
+                hasRuntimeDefault: false;
+                enumValues: undefined;
+                baseColumn: never;
+                identity: undefined;
+                generated: undefined;
+            }, {}, {
+                $type: FeedbackContext;
             }>;
             viewport: drizzle_orm_sqlite_core.SQLiteColumn<{
                 name: "viewport";

@@ -27,7 +27,7 @@ import {
   selectValues,
   toDeletedFeedbacks,
   withSearchableMessage
-} from "./chunk-DX3YOBAE.js";
+} from "./chunk-HP4M6HXL.js";
 import {
   DEFAULT_SITEPING_TABLE_NAMES
 } from "./chunk-ICY2AW6S.js";
@@ -190,6 +190,7 @@ function createSitepingPgTables(names = DEFAULT_SITEPING_TABLE_NAMES) {
       screenshotUrl: text("screenshot_url"),
       screenshotRegion: jsonb("screenshot_region").$type(),
       diagnostics: jsonb("diagnostics").$type(),
+      context: jsonb("context").$type(),
       viewport: text("viewport").notNull(),
       userAgent: text("user_agent").notNull(),
       authorName: text("author_name").notNull(),

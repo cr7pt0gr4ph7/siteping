@@ -126,6 +126,10 @@ declare const _SITEPING_MODELS: {
                 readonly type: "Json";
                 readonly optional: true;
             };
+            readonly context: {
+                readonly type: "Json";
+                readonly optional: true;
+            };
             readonly viewport: {
                 readonly type: "String";
                 readonly maxLength: 50;

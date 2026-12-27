@@ -3,6 +3,8 @@ export { buildDeepLink, isSafeImageUrl, parseHttpUrl } from "./deep-link.js";
 export { EMAIL_PATTERN, isValidEmail } from "./email.js";
 export type { SitepingClientError, SitepingConfigErrorCode, SitepingErrorCode } from "./errors.js";
 export { isSitepingConfigError, isSitepingError, SitepingAuthError, SitepingConfigError, SitepingError, SitepingNetworkError, SitepingValidationError, } from "./errors.js";
+export type { FeedbackContext, JsonValue } from "./feedback-context.js";
+export { createContextGuard, DEFAULT_MAX_CONTEXT_BYTES, MAX_CONTEXT_DEPTH } from "./feedback-context.js";
 export type { FilterResult, Pagination } from "./filters.js";
 export { applyFeedbackFilters, clampPagination, DEFAULT_PAGE_LIMIT, isUnreachableOffset, MAX_PAGE_LIMIT, matchesFeedbackQuery, } from "./filters.js";
 export type { I18n, LocaleLoaders, TranslateFunction } from "./i18n.js";

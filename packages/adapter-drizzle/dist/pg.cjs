@@ -69,30 +69,6 @@ function hasOwn(value, key) {
   return isRecord(value) && key in value;
 }
 
-// ../core/src/filters.ts
-var DEFAULT_PAGE_LIMIT = 50;
-var MAX_PAGE_LIMIT = 100;
-function toPositiveInteger(value, fallback) {
-  return value !== void 0 && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
-}
-function clampPagination(query) {
-  const page = toPositiveInteger(query.page, 1);
-  const limit = Math.min(toPositiveInteger(query.limit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
-  return { page, limit, skip: (page - 1) * limit };
-}
-function isUnreachableOffset(skip) {
-  return !Number.isSafeInteger(skip);
-}
-
-// ../core/src/logger.ts
-function warnSafely(logger, message, context) {
-  try {
-    Promise.resolve(logger.warn(message, context)).catch(() => {
-    });
-  } catch {
-  }
-}
-
 // ../core/src/types.ts
 var MAX_COMMENTS_PER_FEEDBACK = 100;
 var StoreNotFoundError = class extends Error {
@@ -152,6 +128,59 @@ function isStoreLimit(error) {
 function isStoreValueTooLong(error) {
   if (error instanceof StoreValueTooLongError) return true;
   return hasErrorCode(error, "STORE_VALUE_TOO_LONG");
+}
+
+// ../core/src/feedback-context.ts
+var DEFAULT_MAX_CONTEXT_BYTES = 16 * 1024;
+var MAX_CONTEXT_DEPTH = 64;
+function isDeeperThan(value, levels) {
+  if (typeof value !== "object" || value === null) return false;
+  if (levels === 0) return true;
+  return Object.values(value).some((item) => isDeeperThan(item, levels - 1));
+}
+function createContextGuard(maxContextBytes = DEFAULT_MAX_CONTEXT_BYTES) {
+  if (maxContextBytes !== Number.POSITIVE_INFINITY && !(Number.isSafeInteger(maxContextBytes) && maxContextBytes > 0)) {
+    throw new RangeError(
+      `[siteping] \`maxContextBytes\` must be a positive integer or Infinity, got ${maxContextBytes}`
+    );
+  }
+  return (context) => {
+    if (!context) return;
+    if (isDeeperThan(context, MAX_CONTEXT_DEPTH)) {
+      throw new StoreValueTooLongError(`The feedback's context nests more than ${MAX_CONTEXT_DEPTH} levels`);
+    }
+    if (maxContextBytes === Number.POSITIVE_INFINITY) return;
+    const bytes = new TextEncoder().encode(JSON.stringify(context)).byteLength;
+    if (bytes > maxContextBytes) {
+      throw new StoreValueTooLongError(
+        `The feedback's context takes ${bytes} bytes, more than the store's \`maxContextBytes\` (${maxContextBytes})`
+      );
+    }
+  };
+}
+
+// ../core/src/filters.ts
+var DEFAULT_PAGE_LIMIT = 50;
+var MAX_PAGE_LIMIT = 100;
+function toPositiveInteger(value, fallback) {
+  return value !== void 0 && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
+}
+function clampPagination(query) {
+  const page = toPositiveInteger(query.page, 1);
+  const limit = Math.min(toPositiveInteger(query.limit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
+  return { page, limit, skip: (page - 1) * limit };
+}
+function isUnreachableOffset(skip) {
+  return !Number.isSafeInteger(skip);
+}
+
+// ../core/src/logger.ts
+function warnSafely(logger, message, context) {
+  try {
+    Promise.resolve(logger.warn(message, context)).catch(() => {
+    });
+  } catch {
+  }
 }
 
 // ../core/src/screenshot-storage.ts
@@ -222,7 +251,8 @@ function buildFeedbackRecord(input, ctx) {
     ),
     screenshotUrl: input.screenshotDataUrl ?? null,
     screenshotRegion: input.screenshotRegion ?? null,
-    diagnostics: input.diagnostics ?? null
+    diagnostics: input.diagnostics ?? null,
+    context: input.context ?? null
   };
 }
 
@@ -356,12 +386,14 @@ var DrizzleSitepingStore = class {
   screenshotStorage;
   logger;
   now;
+  checkContext;
   inlineScreenshotWarned = false;
   constructor(gateway, options = {}) {
     this.gateway = withDriverErrors(gateway);
     this.screenshotStorage = options.screenshotStorage;
     this.logger = options.logger ?? silentLogger;
     this.now = options.now ?? systemClock;
+    this.checkContext = createContextGuard(options.maxContextBytes);
   }
   /** Throws `StoreDuplicateError` when a feedback with the same `clientId` exists. */
   async createFeedback(data) {
@@ -375,6 +407,8 @@ var DrizzleSitepingStore = class {
    * atomic across store instances and processes: of N concurrent calls, only
    * the one whose insert lands reports `created: true`.
    *
+   * @throws `StoreValueTooLongError` when the `context` is over
+   *   `maxContextBytes`, before any database call.
    * @throws `StorePersistenceError` when a database call fails: the lookup
    *   of the `clientId`, the insert, or — when the insert loses the race — the
    *   read-back of the winning row. If that row was deleted in the meantime,
@@ -383,6 +417,7 @@ var DrizzleSitepingStore = class {
    *   is discarded first — no committed row references it.
    */
   async createFeedbackIfAbsent(submitted) {
+    this.checkContext(submitted.context);
     const data = toStorableValue(submitted);
     const identifiers = { clientId: data.clientId };
     const existing = await persistMutation("createFeedback", identifiers, () => this.findByClientId(data.clientId));
@@ -1021,6 +1056,7 @@ function createSitepingPgTables(names = DEFAULT_SITEPING_TABLE_NAMES) {
       screenshotUrl: (0, import_pg_core.text)("screenshot_url"),
       screenshotRegion: (0, import_pg_core.jsonb)("screenshot_region").$type(),
       diagnostics: (0, import_pg_core.jsonb)("diagnostics").$type(),
+      context: (0, import_pg_core.jsonb)("context").$type(),
       viewport: (0, import_pg_core.text)("viewport").notNull(),
       userAgent: (0, import_pg_core.text)("user_agent").notNull(),
       authorName: (0, import_pg_core.text)("author_name").notNull(),

@@ -36,30 +36,6 @@ var SitepingConfigError = class extends Error {
   }
 };
 
-// ../core/src/filters.ts
-var DEFAULT_PAGE_LIMIT = 50;
-var MAX_PAGE_LIMIT = 100;
-function toPositiveInteger(value, fallback) {
-  return value !== void 0 && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
-}
-function clampPagination(query) {
-  const page = toPositiveInteger(query.page, 1);
-  const limit = Math.min(toPositiveInteger(query.limit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
-  return { page, limit, skip: (page - 1) * limit };
-}
-function isUnreachableOffset(skip) {
-  return !Number.isSafeInteger(skip);
-}
-
-// ../core/src/logger.ts
-function warnSafely(logger, message, context) {
-  try {
-    Promise.resolve(logger.warn(message, context)).catch(() => {
-    });
-  } catch {
-  }
-}
-
 // ../core/src/types.ts
 var MAX_COMMENTS_PER_FEEDBACK = 100;
 var StoreNotFoundError = class extends Error {
@@ -144,6 +120,59 @@ function flattenAnnotation(ann) {
   };
 }
 
+// ../core/src/feedback-context.ts
+var DEFAULT_MAX_CONTEXT_BYTES = 16 * 1024;
+var MAX_CONTEXT_DEPTH = 64;
+function isDeeperThan(value, levels) {
+  if (typeof value !== "object" || value === null) return false;
+  if (levels === 0) return true;
+  return Object.values(value).some((item) => isDeeperThan(item, levels - 1));
+}
+function createContextGuard(maxContextBytes = DEFAULT_MAX_CONTEXT_BYTES) {
+  if (maxContextBytes !== Number.POSITIVE_INFINITY && !(Number.isSafeInteger(maxContextBytes) && maxContextBytes > 0)) {
+    throw new RangeError(
+      `[siteping] \`maxContextBytes\` must be a positive integer or Infinity, got ${maxContextBytes}`
+    );
+  }
+  return (context) => {
+    if (!context) return;
+    if (isDeeperThan(context, MAX_CONTEXT_DEPTH)) {
+      throw new StoreValueTooLongError(`The feedback's context nests more than ${MAX_CONTEXT_DEPTH} levels`);
+    }
+    if (maxContextBytes === Number.POSITIVE_INFINITY) return;
+    const bytes = new TextEncoder().encode(JSON.stringify(context)).byteLength;
+    if (bytes > maxContextBytes) {
+      throw new StoreValueTooLongError(
+        `The feedback's context takes ${bytes} bytes, more than the store's \`maxContextBytes\` (${maxContextBytes})`
+      );
+    }
+  };
+}
+
+// ../core/src/filters.ts
+var DEFAULT_PAGE_LIMIT = 50;
+var MAX_PAGE_LIMIT = 100;
+function toPositiveInteger(value, fallback) {
+  return value !== void 0 && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
+}
+function clampPagination(query) {
+  const page = toPositiveInteger(query.page, 1);
+  const limit = Math.min(toPositiveInteger(query.limit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
+  return { page, limit, skip: (page - 1) * limit };
+}
+function isUnreachableOffset(skip) {
+  return !Number.isSafeInteger(skip);
+}
+
+// ../core/src/logger.ts
+function warnSafely(logger, message, context) {
+  try {
+    Promise.resolve(logger.warn(message, context)).catch(() => {
+    });
+  } catch {
+  }
+}
+
 // ../core/src/screenshot-storage.ts
 var SCREENSHOT_DELETE_CONCURRENCY = 32;
 function screenshotMimeType(dataUrl) {
@@ -201,6 +230,9 @@ function detectActiveProvider(prisma) {
     return null;
   }
 }
+function hasColumn(model, column) {
+  return hasOwn(model.fields, column) && model.fields[column] !== void 0;
+}
 var PROGRAM_LIMIT_EXCEEDED = "54000";
 function postgresSqlState(error) {
   const adapterError = hasOwn(error, "meta") && hasOwn(error.meta, "driverAdapterError") && error.meta.driverAdapterError;
@@ -234,12 +266,18 @@ var PrismaStore = class {
   inlineFallbackWarned = false;
   /** @internal */
   caseInsensitiveSearch;
+  checkContext;
+  /** Whether the client's schema has the `context` column: `sync` is never required within a major. */
+  hasContextColumn;
+  missingContextColumnWarned = false;
   /** Read shape of every feedback query — with the thread once the client has the comment model. */
   include;
   constructor(prisma, options = {}) {
     this.prisma = prisma;
     this.screenshotStorage = options.screenshotStorage;
     this.logger = options.logger ?? console;
+    this.checkContext = createContextGuard(options.maxContextBytes);
+    this.hasContextColumn = hasColumn(prisma.sitepingFeedback, "context");
     const comments = prisma.sitepingComment;
     this.include = comments ? INCLUDE_ANNOTATIONS_AND_COMMENTS : INCLUDE_ANNOTATIONS;
     if (comments) {
@@ -264,7 +302,8 @@ var PrismaStore = class {
    * nothing. Without one, the data URL is stored inline in the same insert.
    */
   async createFeedback(data) {
-    const storable = toStorableValue(data);
+    this.checkContext(data.context);
+    const storable = toStorableValue({ ...data, context: this.keptContext(data.context) });
     const dataUrl = storable.screenshotDataUrl || null;
     const storage = this.screenshotStorage;
     let record;
@@ -315,6 +354,7 @@ var PrismaStore = class {
         // and Prisma will throw if we pass an unknown column, so omit the
         // key entirely when diagnostics is null.
         ...data.diagnostics ? { diagnostics: data.diagnostics } : {},
+        ...data.context ? { context: data.context } : {},
         viewport: data.viewport,
         userAgent: data.userAgent,
         authorName: data.authorName,
@@ -371,6 +411,22 @@ var PrismaStore = class {
       );
       return null;
     }
+  }
+  /**
+   * `context`, or `null` through a client whose schema lacks its column: the
+   * feedback is saved without it rather than lost, with a one-time warning.
+   */
+  keptContext(context) {
+    if (!context || this.hasContextColumn) return context ?? null;
+    if (!this.missingContextColumnWarned) {
+      this.missingContextColumnWarned = true;
+      warnSafely(
+        this.logger,
+        "[siteping] PrismaStore: the Prisma client has no `SitepingFeedback.context` column \u2014 feedbacks are saved without their context. Run `npx @siteping/cli sync`, regenerate the client and migrate the database to keep it.",
+        {}
+      );
+    }
+    return null;
   }
   /** The data URL itself, without a storage — with a one-time warning so production operators notice. */
   inlineScreenshot(dataUrl) {
@@ -594,6 +650,7 @@ function createSitepingHandler({
   store: providedStore,
   screenshotStorage,
   caseInsensitiveSearch,
+  maxContextBytes,
   describeError,
   ...serverOptions
 }) {
@@ -605,6 +662,7 @@ function createSitepingHandler({
   }
   const store = providedStore ?? new PrismaStore(prisma, {
     screenshotStorage,
+    maxContextBytes,
     ...typeof caseInsensitiveSearch === "boolean" ? { caseInsensitiveSearch } : {},
     // The handler's logger reports the store's warnings too, when it takes them (console, winston…).
     ...takesWarnings(serverOptions.logger) ? { logger: serverOptions.logger } : {}

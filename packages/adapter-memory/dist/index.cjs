@@ -42,35 +42,6 @@ function hasOwn(value, key) {
   return isRecord(value) && key in value;
 }
 
-// ../core/src/filters.ts
-var DEFAULT_PAGE_LIMIT = 50;
-var MAX_PAGE_LIMIT = 100;
-function toPositiveInteger(value, fallback) {
-  return value !== void 0 && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
-}
-function clampPagination(query) {
-  const page = toPositiveInteger(query.page, 1);
-  const limit = Math.min(toPositiveInteger(query.limit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
-  return { page, limit, skip: (page - 1) * limit };
-}
-function sortTime(record) {
-  const time = record.createdAt.getTime();
-  return Number.isNaN(time) ? Number.MIN_SAFE_INTEGER : time;
-}
-function matchesFeedbackQuery(record, query) {
-  const { type, status, statuses, url, urlPattern, search } = query;
-  return record.projectName === query.projectName && (!type || record.type === type) && // `statuses` (bucket / any-of) wins over the exact `status` filter when
-  // both are present; an empty array is treated as absent.
-  (statuses && statuses.length > 0 ? statuses.includes(record.status) : !status || record.status === status) && (!url || record.url === url) && (!urlPattern || record.urlPattern === urlPattern) && (!search || record.message.toLowerCase().includes(search.toLowerCase()));
-}
-function applyFeedbackFilters(items, query) {
-  const results = items.filter((f) => matchesFeedbackQuery(f, query));
-  results.sort((a, b) => sortTime(b) - sortTime(a));
-  const total = results.length;
-  const { limit, skip } = clampPagination(query);
-  return { feedbacks: results.slice(skip, skip + limit), total };
-}
-
 // ../core/src/types.ts
 var MAX_COMMENTS_PER_FEEDBACK = 100;
 var StoreNotFoundError = class extends Error {
@@ -130,6 +101,64 @@ function isStoreLimit(error) {
 function isStoreValueTooLong(error) {
   if (error instanceof StoreValueTooLongError) return true;
   return hasErrorCode(error, "STORE_VALUE_TOO_LONG");
+}
+
+// ../core/src/feedback-context.ts
+var DEFAULT_MAX_CONTEXT_BYTES = 16 * 1024;
+var MAX_CONTEXT_DEPTH = 64;
+function isDeeperThan(value, levels) {
+  if (typeof value !== "object" || value === null) return false;
+  if (levels === 0) return true;
+  return Object.values(value).some((item) => isDeeperThan(item, levels - 1));
+}
+function createContextGuard(maxContextBytes = DEFAULT_MAX_CONTEXT_BYTES) {
+  if (maxContextBytes !== Number.POSITIVE_INFINITY && !(Number.isSafeInteger(maxContextBytes) && maxContextBytes > 0)) {
+    throw new RangeError(
+      `[siteping] \`maxContextBytes\` must be a positive integer or Infinity, got ${maxContextBytes}`
+    );
+  }
+  return (context) => {
+    if (!context) return;
+    if (isDeeperThan(context, MAX_CONTEXT_DEPTH)) {
+      throw new StoreValueTooLongError(`The feedback's context nests more than ${MAX_CONTEXT_DEPTH} levels`);
+    }
+    if (maxContextBytes === Number.POSITIVE_INFINITY) return;
+    const bytes = new TextEncoder().encode(JSON.stringify(context)).byteLength;
+    if (bytes > maxContextBytes) {
+      throw new StoreValueTooLongError(
+        `The feedback's context takes ${bytes} bytes, more than the store's \`maxContextBytes\` (${maxContextBytes})`
+      );
+    }
+  };
+}
+
+// ../core/src/filters.ts
+var DEFAULT_PAGE_LIMIT = 50;
+var MAX_PAGE_LIMIT = 100;
+function toPositiveInteger(value, fallback) {
+  return value !== void 0 && Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
+}
+function clampPagination(query) {
+  const page = toPositiveInteger(query.page, 1);
+  const limit = Math.min(toPositiveInteger(query.limit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
+  return { page, limit, skip: (page - 1) * limit };
+}
+function sortTime(record) {
+  const time = record.createdAt.getTime();
+  return Number.isNaN(time) ? Number.MIN_SAFE_INTEGER : time;
+}
+function matchesFeedbackQuery(record, query) {
+  const { type, status, statuses, url, urlPattern, search } = query;
+  return record.projectName === query.projectName && (!type || record.type === type) && // `statuses` (bucket / any-of) wins over the exact `status` filter when
+  // both are present; an empty array is treated as absent.
+  (statuses && statuses.length > 0 ? statuses.includes(record.status) : !status || record.status === status) && (!url || record.url === url) && (!urlPattern || record.urlPattern === urlPattern) && (!search || record.message.toLowerCase().includes(search.toLowerCase()));
+}
+function applyFeedbackFilters(items, query) {
+  const results = items.filter((f) => matchesFeedbackQuery(f, query));
+  results.sort((a, b) => sortTime(b) - sortTime(a));
+  const total = results.length;
+  const { limit, skip } = clampPagination(query);
+  return { feedbacks: results.slice(skip, skip + limit), total };
 }
 
 // ../core/src/store-helpers.ts
@@ -194,10 +223,12 @@ function buildFeedbackRecord(input, ctx) {
     ),
     screenshotUrl: input.screenshotDataUrl ?? null,
     screenshotRegion: input.screenshotRegion ?? null,
-    diagnostics: input.diagnostics ?? null
+    diagnostics: input.diagnostics ?? null,
+    context: input.context ?? null
   };
 }
 function createCollectionStore(backend) {
+  const checkContext = createContextGuard(backend.maxContextBytes);
   let tail = Promise.resolve();
   function mutate(mutation) {
     const result = tail.then(() => {
@@ -209,6 +240,7 @@ function createCollectionStore(backend) {
     return result;
   }
   const createFeedbackIfAbsent = (data) => mutate(async (feedbacks) => {
+    checkContext(data.context);
     const existing = feedbacks.find((f) => f.clientId === data.clientId);
     if (existing) return { feedback: existing, created: false };
     const record = buildFeedbackRecord(data, {
@@ -298,15 +330,19 @@ function createCollectionStore(backend) {
 var MemoryStore = class {
   feedbacks = [];
   idCounter = 1;
-  engine = createCollectionStore({
-    load: () => this.feedbacks,
-    persist: (next) => {
-      this.feedbacks = next;
-    },
-    generateId: () => `mem-${this.idCounter++}-${Date.now().toString(36)}`,
-    // Records live in memory: comment dates stay Dates.
-    comments: true
-  });
+  engine;
+  constructor(options) {
+    this.engine = createCollectionStore({
+      load: () => this.feedbacks,
+      persist: (next) => {
+        this.feedbacks = next;
+      },
+      generateId: () => `mem-${this.idCounter++}-${Date.now().toString(36)}`,
+      // Records live in memory: comment dates stay Dates.
+      comments: true,
+      maxContextBytes: options?.maxContextBytes
+    });
+  }
   /** Throws `StoreDuplicateError` when a feedback with the same `clientId` exists. */
   createFeedback(data) {
     return this.engine.createFeedback(data);
