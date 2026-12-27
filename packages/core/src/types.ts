@@ -376,8 +376,8 @@ export interface SitepingBaseConfig {
    * where it would cover the page. An explicit `panel` suffix decides over it.
    *
    * Once the annotation is shown, a fragment link is removed from the URL and
-   * a query link stays. Append `,param=strip` to remove the parameter, or
-   * `,param=keep` to leave it, whichever of the two the link uses.
+   * a query link stays. Append `,strip-param=1` to remove the parameter, or
+   * `,strip-param=0` to leave it, whichever of the two the link uses.
    *
    * Append `,highlight=0` to scroll to the annotation without highlighting it.
    * `,highlight=1` highlights it, like the ID alone.

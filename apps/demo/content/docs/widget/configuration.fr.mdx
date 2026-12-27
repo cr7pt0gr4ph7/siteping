@@ -86,7 +86,7 @@ Des suffixes après l'identifiant pilotent le panneau, la surbrillance et la bar
 - `<id>,panel=0` fait défiler jusqu'à l'annotation et laisse le panneau fermé. `,panel=1` l'ouvre, comme l'identifiant seul.
 - `<id>,navigate=1` agit comme *Aller à l'annotation* : le panneau s'ouvre sur ordinateur et laisse la place à la page sur téléphone, où un panneau déjà ouvert se ferme. Un suffixe `panel` l'emporte.
 - `<id>,highlight=0` fait défiler jusqu'à l'annotation sans la mettre en surbrillance. `,highlight=1` la met en surbrillance, comme l'identifiant seul.
-- `<id>,param=strip` retire le lien de la barre d'adresse une fois l'annotation affichée, et `,param=keep` l'y laisse. Par défaut, un lien par fragment est retiré et un lien par query string reste. Le reste de l'URL ne change pas, et les boutons précédent et suivant fonctionnent toujours.
+- `<id>,strip-param=1` retire le lien de la barre d'adresse une fois l'annotation affichée, et `,strip-param=0` l'y laisse. Par défaut, un lien par fragment est retiré et un lien par query string reste. Le reste de l'URL ne change pas, et les boutons précédent et suivant fonctionnent toujours.
 
 Les deux types de lien ne sont pas suivis au même moment :
 

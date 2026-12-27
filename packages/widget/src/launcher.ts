@@ -726,19 +726,19 @@ export function launch(config: SitepingConfig): SitepingInstance {
    * to annotation" does: the panel shows on desktop, but not on phones, where
    * its sheet would cover the page, and closes if it was open. An explicit
    * `panel` wins. A followed fragment link is dropped from the URL and a query
-   * link stays, unless `,param=keep` or `,param=strip` says otherwise.
+   * link stays, unless `,strip-param=0` or `,strip-param=1` says otherwise.
    * `,highlight=0` scrolls without the highlight.
    * Call it once the page's markers are rendered.
    * Failures are non-fatal: an unknown ID just leaves the page as the user
    * found it.
    */
   const followLink = (link: string, part: LinkPart): void => {
-    const focusId = link.replace(/(,(panel|navigate|param|highlight)=[^,]*)+$/, "");
+    const focusId = link.replace(/(,(panel|navigate|strip-param|highlight)=[^,]*)+$/, "");
     if (!focusId) return;
     const flags = link.slice(focusId.length);
     const hidePanel = flags.includes(",navigate=1") && !flags.includes(",panel=") && isCompactViewport();
     const keepClosed = hidePanel || flags.includes(",panel=0");
-    const strip = part === "hash" ? !flags.includes(",param=keep") : flags.includes(",param=strip");
+    const strip = part === "hash" ? !flags.includes(",strip-param=0") : flags.includes(",strip-param=1");
     const scope = getScope();
     const generation = markerGeneration;
     const wasOpen = panelInstance?.isCurrentlyOpen;

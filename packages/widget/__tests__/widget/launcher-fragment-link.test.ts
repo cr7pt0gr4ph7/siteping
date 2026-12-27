@@ -115,7 +115,8 @@ describe("launcher: fragment links", () => {
     window.history.replaceState(null, "", `/#siteping=${first}`);
     start();
 
-    await vi.waitFor(() => expect(detailText()).toContain("feedback first"));
+    // The file's first render of the panel: over a second on a busy machine
+    await vi.waitFor(() => expect(detailText()).toContain("feedback first"), { timeout: 5000 });
     expect(pinScrolls).toEqual([first]);
     // Still there once the panel has loaded its list, and the pins with it
     expect(highlights()).toHaveLength(1);
@@ -281,15 +282,15 @@ describe("launcher: fragment links", () => {
     });
 
     it.each([
-      { url: "/?a=b%20c&siteping=ID,param=strip&d#top", left: "/?a=b%20c&d#top" },
-      { url: "/?siteping=ID,panel=0,param=strip", left: "/" },
-      { url: "/?siteping=ID,param=keep", left: "/?siteping=ID,param=keep" },
-      { url: "/?siteping=ID,param=other", left: "/?siteping=ID,param=other" },
-      { url: "/?q=1#siteping=ID,param=strip", left: "/?q=1" },
-      { url: "/#siteping=ID,param=keep,panel=0", left: "/#siteping=ID,param=keep,panel=0" },
-      { url: "/#siteping=ID,param=other", left: "/" },
+      { url: "/?a=b%20c&siteping=ID,strip-param=1&d#top", left: "/?a=b%20c&d#top" },
+      { url: "/?siteping=ID,panel=0,strip-param=1", left: "/" },
+      { url: "/?siteping=ID,strip-param=0", left: "/?siteping=ID,strip-param=0" },
+      { url: "/?siteping=ID,strip-param=other", left: "/?siteping=ID,strip-param=other" },
+      { url: "/?q=1#siteping=ID,strip-param=1", left: "/?q=1" },
+      { url: "/#siteping=ID,strip-param=0,panel=0", left: "/#siteping=ID,strip-param=0,panel=0" },
+      { url: "/#siteping=ID,strip-param=other", left: "/" },
       // Only the link that was followed
-      { url: "/?siteping=nope,param=strip#siteping=ID", left: "/?siteping=nope,param=strip" },
+      { url: "/?siteping=nope,strip-param=1#siteping=ID", left: "/?siteping=nope,strip-param=1" },
     ])("leaves $left of $url", async ({ url, left }) => {
       const entries = window.history.length;
       window.history.replaceState({ router: 1 }, "", url.replace("ID", first));
@@ -304,12 +305,12 @@ describe("launcher: fragment links", () => {
     });
 
     it.each([
-      ",panel=0,navigate=1,param=strip",
-      ",panel=0,param=strip,navigate=1",
-      ",navigate=1,panel=0,param=strip",
-      ",navigate=1,param=strip,panel=0",
-      ",param=strip,panel=0,navigate=1",
-      ",param=strip,navigate=1,panel=0",
+      ",panel=0,navigate=1,strip-param=1",
+      ",panel=0,strip-param=1,navigate=1",
+      ",navigate=1,panel=0,strip-param=1",
+      ",navigate=1,strip-param=1,panel=0",
+      ",strip-param=1,panel=0,navigate=1",
+      ",strip-param=1,navigate=1,panel=0",
     ])("reads the suffixes in any order: %s", async (suffixes) => {
       window.history.replaceState(null, "", `/?siteping=${first}${suffixes}`);
       start({ deepLink: true });
@@ -321,27 +322,27 @@ describe("launcher: fragment links", () => {
     });
 
     it("strips the query's link of a closed feedback without a marker, and not of an unknown one", async () => {
-      window.history.replaceState(null, "", `/?siteping=${closed},param=strip`);
+      window.history.replaceState(null, "", `/?siteping=${closed},strip-param=1`);
       start({ showClosedMarkers: false, deepLink: true });
       await vi.waitFor(() => expect(window.location.search).toBe(""));
       await vi.waitFor(() => expect(detailText()).toContain("feedback closed"));
       expect(highlights()).toHaveLength(1);
       instance!.destroy();
 
-      window.history.replaceState(null, "", "/?siteping=nope,param=strip");
+      window.history.replaceState(null, "", "/?siteping=nope,strip-param=1");
       start({ deepLink: true });
       await idle();
-      expect(window.location.search).toBe("?siteping=nope,param=strip");
+      expect(window.location.search).toBe("?siteping=nope,strip-param=1");
     });
 
     it("follows the next fragment link after a kept one", async () => {
       start();
       await vi.waitFor(() => expect(pin(first)).not.toBeNull());
       for (const id of [first, second]) {
-        window.location.hash = `siteping=${id},panel=0,param=keep`;
+        window.location.hash = `siteping=${id},panel=0,strip-param=0`;
         await vi.waitFor(() => expect(pinScrolls.at(-1)).toBe(id));
         await idle();
-        expect(window.location.hash).toBe(`#siteping=${id},panel=0,param=keep`);
+        expect(window.location.hash).toBe(`#siteping=${id},panel=0,strip-param=0`);
       }
       expect(pinScrolls).toEqual([first, second]);
     });
@@ -373,8 +374,8 @@ describe("launcher: fragment links", () => {
       { suffix: ",highlight=0", count: 0 },
       { suffix: ",highlight=1", count: 1 },
       { suffix: ",highlight=0,panel=1", count: 0 },
-      { suffix: ",panel=1,highlight=0,param=strip", count: 0 },
-      { suffix: ",param=keep,highlight=1,navigate=1", count: 1 },
+      { suffix: ",panel=1,highlight=0,strip-param=1", count: 0 },
+      { suffix: ",strip-param=0,highlight=1,navigate=1", count: 1 },
     ])("$suffix leaves $count highlight(s) once the panel is open", async ({ suffix, count }) => {
       window.history.replaceState(null, "", `/${sign}siteping=${first}${suffix}`);
       start({ deepLink: true });

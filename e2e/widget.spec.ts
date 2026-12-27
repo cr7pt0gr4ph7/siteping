@@ -1539,7 +1539,7 @@ test.describe("Go to annotation", () => {
     await expect(page).toHaveURL(`${base}#two`);
   });
 
-  test("param=strip removes a followed query link from the URL, the rest kept", async ({ page, browserName }) => {
+  test("strip-param=1 removes a followed query link from the URL, the rest kept", async ({ page, browserName }) => {
     const project = `e2e-${browserName}-link-strip`;
     const anchor = { cssSelector: "#target-element", xpath: "/html/body/div[2]/p", textSnippet: "", elementTag: "P" };
     await seed(page, project, anchor);
@@ -1549,7 +1549,7 @@ test.describe("Go to annotation", () => {
     await page.evaluate(
       async ([projectName, feedbackId]) => {
         (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
-        window.history.replaceState(null, "", `/?project=${projectName}&siteping=${feedbackId},param=strip#top`);
+        window.history.replaceState(null, "", `/?project=${projectName}&siteping=${feedbackId},strip-param=1#top`);
         const { initSiteping } = await import("/widget.js" as string);
         initSiteping({ endpoint: "/api/siteping", projectName, forceShow: true, deepLink: true });
       },
