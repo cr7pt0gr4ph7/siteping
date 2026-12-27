@@ -1,10 +1,16 @@
 import type { FeedbackType } from "@siteping/core";
 import { EASE_OUT, POPUP_HIDE_TRANSITION_MS, Z_INDEX_MAX } from "./constants.js";
 import { el, focusRing, isMacPlatform, parseSvg, pressable, setText } from "./dom-utils.js";
-import { addSurfaceKeydownListener, isolateFromHost, setSurfaceInert } from "./host-isolation.js";
+import {
+  addSurfaceKeydownListener,
+  addSurfacePointerDownListener,
+  isolateFromHost,
+  setSurfaceInert,
+} from "./host-isolation.js";
 import type { TFunction, Translations } from "./i18n/index.js";
 import { ICON_BUG, ICON_CHANGE, ICON_OTHER, ICON_QUESTION } from "./icons.js";
 import {
+  clampPopupPosition,
   computePopupPosition,
   NO_VIEWPORT_INSETS,
   POPUP_FALLBACK_SIZE,
@@ -61,7 +67,8 @@ type PopupSubmitHandler = (result: PopupResult) => Promise<void>;
  * filled controls, the categories as tiles tinted by their own colour, a
  * filled accent Send. On phones it is a solid bottom sheet of grouped rows
  * that rides above the on-screen keyboard instead of a card floating over
- * the annotated area.
+ * the annotated area. The card moves: its background is a drag handle, to
+ * uncover the page under it.
  * Lives outside Shadow DOM.
  */
 export class Popup {
@@ -95,6 +102,10 @@ export class Popup {
   /** Rendered as a bottom sheet — decided per `show()` from the viewport. */
   private sheet = false;
   private stopKeyboardTracking: (() => void) | null = null;
+  /** Bands the card must not cover, for the current `show()`. */
+  private insets: ViewportInsets = NO_VIEWPORT_INSETS;
+  /** The drag in progress: its pointer, and the card's origin relative to it. */
+  private drag: { pointerId: number; dx: number; dy: number } | null = null;
 
   /**
    * True from `show()` until its promise settles — through typing, the
@@ -299,6 +310,7 @@ export class Popup {
     this.root.appendChild(this.hint);
     this.root.appendChild(btnRow);
     isolateFromHost(this.root);
+    this.attachDrag();
     document.body.appendChild(this.root);
 
     // Bind every `t()`-derived string into the freshly-built DOM. Kept as a
@@ -459,6 +471,10 @@ export class Popup {
     style.boxShadow = this.sheet
       ? `0 -0.5px 0 ${surface.hairline}, 0 -10px 40px rgba(0, 0, 0, 0.16)`
       : `inset 0 0.5px 0 ${surface.edge}, ${surface.shadowCard}`;
+    style.cursor = this.sheet ? "" : "grab";
+    // A finger on the card drags it instead of scrolling the page.
+    style.touchAction = this.sheet ? "" : "none";
+    this.insets = insets;
     style.overscrollBehavior = this.sheet ? "contain" : "";
     this.stopKeyboardTracking?.();
     this.stopKeyboardTracking = null;
@@ -506,8 +522,62 @@ export class Popup {
       // so the type buttons that enable Send are in view.
       style.maxHeight = `${Math.max(0, maxHeight - this.verticalChromeHeight())}px`;
       style.overflowY = "auto";
+      // It fills the band's height: a vertical swipe scrolls it, a sideways one still drags it.
+      style.touchAction = "pan-y";
       this.root.scrollTop = 0;
     }
+  }
+
+  /**
+   * Drag the card by its background: anywhere but its controls. It stays
+   * inside the viewport and off the toolbar; the next `show()` places it anew.
+   */
+  private attachDrag(): void {
+    addSurfacePointerDownListener(this.root, (e) => {
+      if (this.drag || e.button !== 0 || !this.isDragHandle(e)) return;
+      // From the inline position, not the rendered box: the entry transform scales that one.
+      this.drag = {
+        pointerId: e.pointerId,
+        dx: Number.parseFloat(this.root.style.left) - e.clientX,
+        dy: Number.parseFloat(this.root.style.top) - e.clientY,
+      };
+      this.root.style.cursor = "grabbing";
+      this.root.setPointerCapture?.(e.pointerId);
+    });
+    // Pressing the background keeps the focus, and the caret, where they are.
+    this.root.addEventListener("mousedown", (e) => {
+      if (this.isDragHandle(e)) e.preventDefault();
+    });
+    this.root.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== this.drag?.pointerId) return;
+      const { top, left } = clampPopupPosition(
+        { top: e.clientY + this.drag.dy, left: e.clientX + this.drag.dx },
+        this.measure(),
+        { width: window.innerWidth, height: window.innerHeight },
+        this.insets,
+      );
+      this.root.style.top = `${top}px`;
+      this.root.style.left = `${left}px`;
+    });
+    const release = (e: PointerEvent) => {
+      if (e.pointerId === this.drag?.pointerId) this.endDrag();
+    };
+    this.root.addEventListener("pointerup", release);
+    this.root.addEventListener("pointercancel", release);
+  }
+
+  private endDrag(): void {
+    if (!this.drag) return;
+    this.drag = null;
+    this.root.style.cursor = "grab";
+  }
+
+  /** Whether a press lands on the card's background: not on a control, nor on its scrollbar. */
+  private isDragHandle(e: MouseEvent): boolean {
+    if (this.sheet || (e.target as Element).closest("button, textarea")) return false;
+    if (this.root.style.overflowY !== "auto") return true;
+    const x = e.clientX - this.root.getBoundingClientRect().left - this.root.clientLeft;
+    return x >= 0 && x < this.root.clientWidth;
   }
 
   private hiddenTransform(): string {
@@ -753,6 +823,7 @@ export class Popup {
 
   private hideElement(): void {
     this.cancelPendingTransition();
+    this.endDrag();
     // Remove focus trap
     this.removeKeydownTrap?.();
     this.removeKeydownTrap = null;
