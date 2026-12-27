@@ -1013,6 +1013,7 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
     nameInput.className = "sp-input";
     nameInput.id = nameInputId;
     nameInput.type = "text";
+    nameInput.setAttribute("aria-required", "true");
     nameInput.maxLength = IDENTITY_FIELD_MAX_LENGTH;
     nameInput.placeholder = t("identity.namePlaceholder");
     nameInput.style.marginBottom = "14px";
@@ -1025,6 +1026,7 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
     emailInput.className = "sp-input";
     emailInput.id = emailInputId;
     emailInput.type = "email";
+    emailInput.setAttribute("aria-required", "true");
     emailInput.maxLength = IDENTITY_FIELD_MAX_LENGTH;
     emailInput.placeholder = t("identity.emailPlaceholder");
 
@@ -1055,13 +1057,9 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
     const submitBtn = document.createElement("button");
     submitBtn.className = "sp-btn-primary";
     submitBtn.textContent = t("identity.submit");
-    // `.sp-input[aria-invalid]` draws the red border.
-    const setInvalid = (input: HTMLInputElement, invalid: boolean) => {
-      if (invalid) input.setAttribute("aria-invalid", "true");
-      else input.removeAttribute("aria-invalid");
-    };
 
-    submitBtn.addEventListener("click", () => {
+    let submitted = false;
+    const validate = (): SitepingIdentity | null => {
       const name = nameInput.value.trim();
       const email = emailInput.value.trim();
       // Same pattern and length cap the server schema enforces — what the
@@ -1070,10 +1068,22 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
       // typing; this covers values set around it.
       const nameInvalid = !name || name.length > IDENTITY_FIELD_MAX_LENGTH;
       const emailInvalid = email.length > IDENTITY_FIELD_MAX_LENGTH || !isValidEmail(email);
-      setInvalid(nameInput, nameInvalid);
-      setInvalid(emailInput, emailInvalid);
-      if (nameInvalid || emailInvalid) return;
-      closeModal({ name, email });
+      // An explicit "false" matters: it overrides `:invalid` in the styles.
+      nameInput.setAttribute("aria-invalid", String(nameInvalid));
+      emailInput.setAttribute("aria-invalid", String(emailInvalid));
+      return nameInvalid || emailInvalid ? null : { name, email };
+    };
+
+    submitBtn.addEventListener("click", () => {
+      submitted = true;
+      modal.classList.add("sp-identity--submitted");
+      const identity = validate();
+      if (identity) closeModal(identity);
+    });
+
+    // No error before the first submit; after it, the marks follow the typing.
+    modal.addEventListener("input", () => {
+      if (submitted) validate();
     });
 
     // Focus trap: cycle Tab/Shift+Tab within the modal

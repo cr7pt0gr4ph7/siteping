@@ -886,7 +886,7 @@ describe("launcher — annotation:complete integration", () => {
       // Modal still in DOM (not removed)
       expect(modal.isConnected).toBe(true);
       expect(nameInput.getAttribute("aria-invalid")).toBe("true");
-      expect(emailInput.hasAttribute("aria-invalid")).toBe(false);
+      expect(emailInput.getAttribute("aria-invalid")).toBe("false");
 
       instance.destroy();
     });
@@ -906,7 +906,7 @@ describe("launcher — annotation:complete integration", () => {
       expect(mockSendFeedback).not.toHaveBeenCalled();
       expect(modal.isConnected).toBe(true);
       expect(emailInput.getAttribute("aria-invalid")).toBe("true");
-      expect(nameInput.hasAttribute("aria-invalid")).toBe(false);
+      expect(nameInput.getAttribute("aria-invalid")).toBe("false");
 
       instance.destroy();
     });
@@ -941,7 +941,7 @@ describe("launcher — annotation:complete integration", () => {
       // Field should be marked invalid, modal should still be open
       await new Promise((r) => setTimeout(r, 50));
       expect(emailInput.getAttribute("aria-invalid")).toBe("true");
-      expect(nameInput.hasAttribute("aria-invalid")).toBe(false);
+      expect(nameInput.getAttribute("aria-invalid")).toBe("false");
       expect(mockSendFeedback).not.toHaveBeenCalled();
       expect(modal.isConnected).toBe(true);
 
@@ -949,8 +949,41 @@ describe("launcher — annotation:complete integration", () => {
       nameInput.value = "N".repeat(201);
       emailInput.value = "alice@example.com";
       submitBtn.click();
-      expect(emailInput.hasAttribute("aria-invalid")).toBe(false);
+      expect(emailInput.getAttribute("aria-invalid")).toBe("false");
       expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+      expect(modal.isConnected).toBe(true);
+
+      instance.destroy();
+    });
+
+    it("marks nothing before the first Submit, then follows the typing", async () => {
+      mockGetIdentity.mockReturnValue(null);
+      const instance = launch(defaultConfig());
+      capturedBus!.emit("annotation:complete", makeAnnotationCompleteData());
+
+      const { nameInput, emailInput, submitBtn, modal } = await getIdentityModal();
+      const type = (input: HTMLInputElement, value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      expect(nameInput.getAttribute("aria-required")).toBe("true");
+      expect(emailInput.getAttribute("aria-required")).toBe("true");
+
+      type(emailInput, "nope");
+      expect(emailInput.hasAttribute("aria-invalid")).toBe(false);
+      expect(modal.classList.contains("sp-identity--submitted")).toBe(false);
+
+      submitBtn.click();
+      expect(modal.classList.contains("sp-identity--submitted")).toBe(true);
+      expect(emailInput.getAttribute("aria-invalid")).toBe("true");
+
+      // Accented: valid for Siteping, invalid for the browser's own check.
+      type(emailInput, "françois@exemple.fr");
+      expect(emailInput.getAttribute("aria-invalid")).toBe("false");
+      expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+
+      type(nameInput, "François");
+      expect(nameInput.getAttribute("aria-invalid")).toBe("false");
       expect(modal.isConnected).toBe(true);
 
       instance.destroy();
@@ -989,7 +1022,7 @@ describe("launcher — annotation:complete integration", () => {
       expect(modal.isConnected).toBe(true);
       const [rejected, accepted] = field === "name" ? [nameInput, emailInput] : [emailInput, nameInput];
       expect(rejected.getAttribute("aria-invalid")).toBe("true");
-      expect(accepted.hasAttribute("aria-invalid")).toBe(false);
+      expect(accepted.getAttribute("aria-invalid")).toBe("false");
 
       instance.destroy();
     });
