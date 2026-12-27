@@ -1448,14 +1448,14 @@ test.describe("Go to annotation", () => {
   // the feedback when no pin has a box to scroll to.
   const STORED_SCROLL_Y = 500;
 
-  async function seed(page: Page, project: string, anchor: Record<string, unknown>) {
+  async function seed(page: Page, project: string, anchor: Record<string, unknown>, url = "/") {
     await page.request.get(`http://localhost:3999/api/reset?projectName=${project}`);
     await page.request.post("http://localhost:3999/api/siteping", {
       data: {
         projectName: project,
         type: "bug",
         message: "Go to annotation feedback",
-        url: "/",
+        url,
         viewport: "1280x720",
         userAgent: "Playwright",
         authorName: "Test",
@@ -1501,6 +1501,59 @@ test.describe("Go to annotation", () => {
 
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(STORED_SCROLL_Y);
   });
+
+  test("loads the annotation's page under canNavigateToPage", async ({ page, browserName }) => {
+    const project = `e2e-${browserName}-goto-page`;
+    const anchor = { cssSelector: "#target-element", xpath: "/html/body/main", textSnippet: "", elementTag: "MAIN" };
+    await seed(page, project, anchor, "/embed");
+    await page.evaluate(async (projectName) => {
+      (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+      const { initSiteping } = await import("/widget.js" as string);
+      initSiteping({
+        endpoint: "/api/siteping",
+        projectName,
+        forceShow: true,
+        defaultPanelScope: "all",
+        canNavigateToPage: true,
+      });
+    }, project);
+    await goToAnnotation(page);
+
+    await expect(page).toHaveURL("http://localhost:3999/embed");
+  });
+
+  for (const { options, url, link } of [
+    { options: { deepLink: { query: true } }, url: "/embed", link: "/embed?siteping=" },
+    { options: { deepLink: true }, url: "/embed", link: "/embed#siteping=" },
+    { options: { deepLink: { query: { param: "fb" } } }, url: "/embed?a=b%20c&fb=old", link: "/embed?a=b%20c&fb=" },
+    { options: { deepLink: { fragment: true } }, url: "/embed?a=1#top", link: "/embed?a=1#top&siteping=" },
+  ]) {
+    test(`loads a link to the feedback: ${link}<id>`, async ({ page, browserName }) => {
+      const project = `e2e-${browserName}-goto-link`;
+      const anchor = { cssSelector: "#target-element", xpath: "/html/body/main", textSnippet: "", elementTag: "MAIN" };
+      await seed(page, project, anchor, url);
+      await page.evaluate(
+        async ({ projectName, options }) => {
+          (window as unknown as { __siteping: { destroy: () => void } }).__siteping.destroy();
+          const { initSiteping } = await import("/widget.js" as string);
+          initSiteping({
+            endpoint: "/api/siteping",
+            projectName,
+            forceShow: true,
+            defaultPanelScope: "all",
+            canNavigateToPage: true,
+            ...options,
+          });
+        },
+        { projectName: project, options },
+      );
+      const found = await page.request.get(`http://localhost:3999/api/siteping?projectName=${project}`);
+      const id = (await found.json()).feedbacks[0].id;
+      await goToAnnotation(page);
+
+      await expect(page).toHaveURL(`http://localhost:3999${link}${id},navigate=1`);
+    });
+  }
 
   test("follows a fragment link clicked on the page", async ({ page, browserName }) => {
     const project = `e2e-${browserName}-fragment-link`;
