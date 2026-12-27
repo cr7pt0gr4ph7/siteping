@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Set up and check SitePing from the command line — init, sync, status, and doctor.
+description: Set up SitePing, then read and handle feedback from the command line or through its MCP server.
 ---
 
-The SitePing CLI automates project setup and health checks. It ships as a single self-contained binary with **zero runtime dependencies** and requires **Node 22 or newer**.
+The SitePing CLI automates project setup and health checks, and [reads and handles feedback](#handle-feedback). It ships with **zero runtime dependencies** and requires **Node 22 or newer**.
 
 ```bash
 npx @siteping/cli --help
@@ -80,6 +80,79 @@ npx @siteping/cli doctor --url https://app.example.com --api-key "$SITEPING_API_
 
 It checks the HTTP response only — it never reads your schema. For schema verification, use `status`.
 
+## Handle feedback
+
+```bash
+npx @siteping/cli login
+npx @siteping/cli list --url /pricing
+npx @siteping/cli show <feedback-id>
+npx @siteping/cli comment <feedback-id> --author Sam --message "Fixed, live tomorrow"
+npx @siteping/cli resolve <feedback-id>
+```
+
+| Command | What it does |
+|---|---|
+| `login` | Asks for the endpoint's full URL, the project and the API key, checks them, and saves them |
+| `logout` | Deletes the saved login |
+| `list` | Lists feedback, newest first |
+| `urls` | Lists the pages with feedback, and how many each has |
+| `show <feedback-id>` | Shows a feedback: message, page, elements, errors, comments |
+| `thread <feedback-id>` | Shows its comments alone |
+| `resolve <feedback-id>`, `reopen <feedback-id>` | Changes its status to `resolved` or `open` |
+| `comment <feedback-id>` | Replies as the team; the author can read the reply in the widget |
+| `mcp` | Starts an [MCP server](#mcp-server) |
+
+There is no command for the status of one feedback: `status` checks your project, and `show` prints the feedback's.
+
+### Choose a store
+
+These options work with every command above, before or after its name. Each has an environment variable, and the option wins over it:
+
+| Option | Variable | Purpose |
+|---|---|---|
+| `--store http\|file` | `SITEPING_STORE` | Where the feedback is. Default: `http`, or `file` when only a path is given |
+| `--store-url <url>` | `SITEPING_STORE_URL` | `http`: the endpoint's full URL, such as `https://example.com/api/siteping` |
+| `--store-project <name>` | `SITEPING_STORE_PROJECT` | The widget's `projectName`. Optional with `file` |
+| `--store-api-key <key>` | `SITEPING_STORE_API_KEY` | `http`: the endpoint's `apiKey`. Prefer the variable: other users of the machine can see a command line |
+| `--store-path <file>` | `SITEPING_STORE_PATH` | `file`: the JSON file the widget's panel exported, or `list --format json` printed |
+| `--format text\|markdown\|json` | | Output format. Default: `text` |
+
+`login` saves its answers in `~/.config/siteping/credentials.json` (`$XDG_CONFIG_HOME` or, on Windows, `%APPDATA%` moves it), readable by you alone. The key is stored as plain text, and only ever sent to the URL it was saved with. In CI, skip `login` and set the variables.
+
+With `file`, `resolve`, `reopen` and `comment` change the file itself, not the site it was exported from.
+
+### Filter and sort
+
+| Option | Commands | Purpose |
+|---|---|---|
+| `--status open\|closed\|all` | `list`, `urls` | Default: `open`, which includes `in_progress`. `closed` includes `wont_fix` |
+| `--url`, `--url-exact`, `--url-regex` | `list`, `urls` | Page URL contains (in any case), equals, or matches |
+| `--message`, `--message-regex` | `list` | First message contains (in any case), or matches |
+| `--sort-by <keys>` | `list` | Comma-separated: `created` (default), `updated`, `resolved`, `comments`, `author`, `url` |
+
+Filters combine: feedback must match them all. Dates and `comments` sort from the highest, `author` and `url` from A to Z. A comment doesn't change a feedback's `updated` date.
+
+```bash
+npx @siteping/cli list --status all --url-regex '^/blog/' --sort-by url,comments
+npx @siteping/cli list --status all --format json > feedback.json
+```
+
+### Comment
+
+`--message` is required, and `--message -` reads it from stdin. Sign with `--author` (or `SITEPING_AUTHOR`) and, if you like, `--email` (or `SITEPING_AUTHOR_EMAIL`). The server records a reply as the team's only when it accepts your API key for it; otherwise the command warns that it was posted as the client's.
+
+### MCP server
+
+`mcp` lets an assistant work with the feedback over the [Model Context Protocol](https://modelcontextprotocol.io), on stdio. After `login`, add it to Claude Code, for example:
+
+```bash
+claude mcp add siteping -- npx -y @siteping/cli mcp
+```
+
+It offers `list_feedback`, `list_urls`, `show_feedback`, `show_thread`, `resolve_feedback`, `reopen_feedback` and `comment_on_feedback`. With `--read-only`, it leaves out the last three. Comments are signed "Assistant", or the name in `--author`: the assistant can't choose it. Email addresses and inline screenshots are left out of what it reads.
+
+> **Feedback is text written by your visitors.** The server tells the assistant to treat it as data, but a crafted message can still try to steer it. Use `--read-only`, or approve the writing tools call by call, when anyone can leave feedback.
+
 ## Exit codes
 
 All commands are scriptable. `0` means success, `1` means something needs fixing:
@@ -90,6 +163,7 @@ All commands are scriptable. `0` means success, `1` means something needs fixing
 | `sync` | No schema found, `--schema` file missing, or parse/write error |
 | `status` | Schema, API route, `package.json`, or the widget dependency is missing, or the schema can't be read or parsed |
 | `doctor` | Non-200 response, unreachable server, or timeout |
+| [Feedback commands](#handle-feedback) | Unknown feedback, invalid option, refused API key, or a store that can't be read or written. An empty list exits `0` |
 
 Two caveats for CI pipelines: `status` exits `0` (with a hint to run `sync`) when schema fields merely drift, and `doctor` exits `0` on any 200 response — even one that is not a SitePing handler (it prints a warning instead). Neither is a strict gate.
 

@@ -30,7 +30,7 @@
   - `@siteping/adapter-memory` — in-memory adapter (testing, demos, serverless)
   - `@siteping/adapter-localstorage` — client-side localStorage adapter (demos, prototyping)
   - `@siteping/adapter-kit` — published toolkit for third-party adapters: store contract, `createCollectionStore` engine, record builders, conformance suite (`/testing`, vitest optional peer)
-  - `@siteping/cli` — CLI tool for project setup (`npx @siteping/cli init/sync/status/doctor` — there is no bare `siteping` package on npm)
+  - `@siteping/cli` — CLI tool for project setup (`npx @siteping/cli init/sync/status/doctor` — there is no bare `siteping` package on npm), and for handling feedback (`login/logout/list/urls/show/thread/resolve/reopen/comment`, `mcp` for an MCP server on stdio) over a `FeedbackSource` (`src/feedback/`: `http` endpoint or exported JSON `file`). Everything visitors or a server wrote goes through `toPrintable`/`escapeMarkdown` before it is printed; a saved API key is only sent to the URL it was saved with
 - Widget uses Shadow DOM (mode: closed), overlay lives outside Shadow DOM
 - DOM anchoring: @medv/finder CSS selector + XPath fallback + text snippet fallback
 - Annotations stored as % relative to anchor element bounding box

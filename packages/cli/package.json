@@ -1,7 +1,7 @@
 {
   "name": "@siteping/cli",
   "version": "0.6.2",
-  "description": "CLI tool to set up Siteping in your project",
+  "description": "Set up Siteping in your project, and handle its feedback from the command line or over MCP",
   "type": "module",
   "bin": {
     "siteping": "./dist/index.js"
@@ -17,6 +17,7 @@
   "keywords": [
     "siteping",
     "cli",
+    "mcp",
     "prisma",
     "setup",
     "developer-tools",

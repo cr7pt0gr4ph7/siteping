@@ -4,7 +4,7 @@
 
 # @siteping/cli
 
-Set up and check [SitePing](https://github.com/siteping/siteping) from the command line. Single self-contained binary, zero runtime dependencies, Node ≥ 22.
+Set up [SitePing](https://github.com/siteping/siteping), then read and handle its feedback from the command line or through an MCP server. Zero runtime dependencies, Node ≥ 22.
 
 **[Documentation](https://siteping.dev/docs/cli)**
 
@@ -24,6 +24,13 @@ npx @siteping/cli init
 | `sync [--schema <path>]` | Non-interactive, CI-friendly schema merge: creates/updates the SitePing models, never touches your own fields |
 | `status [--schema <path>]` | Health report: schema, API route, package, and widget integration (exits 1 when something's missing) |
 | `doctor --url <url> --endpoint <path> [--api-key <key>]` | One HTTP request against your running server to confirm a SitePing handler answers |
+| `login`, `logout` | Save or delete the endpoint, project and API key the commands below use |
+| `list`, `urls` | List feedback, or the pages that have some, filtered by status, URL and message |
+| `show <id>`, `thread <id>` | Show a feedback, or its comments alone |
+| `resolve <id>`, `reopen <id>`, `comment <id>` | Change its status, or reply as the team |
+| `mcp [--read-only]` | MCP server on stdio, for an assistant to do the same |
+
+The feedback commands print `--format text`, `markdown` or `json`, and also work on a JSON file the widget's panel exported (`--store-path feedback.json`).
 
 Commit before `sync`: it re-prints the whole schema file, so formatting normalizes across your own models too.
 
