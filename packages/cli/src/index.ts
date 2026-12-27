@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { doctorCommand } from "./commands/doctor.js";
 import { initCommand } from "./commands/init.js";
 import { addLoginCommands } from "./commands/login.js";
+import { addReadCommands } from "./commands/read.js";
 import { statusCommand } from "./commands/status.js";
 import { syncCommand } from "./commands/sync.js";
 import { addGlobalOptions } from "./feedback/options.js";
@@ -45,6 +46,7 @@ program
 
 addGlobalOptions(program);
 addLoginCommands(program);
+addReadCommands(program);
 
 // `siteping list | head` closes the pipe early: that is no failure.
 process.stdout.on("error", (error: NodeJS.ErrnoException) => {
