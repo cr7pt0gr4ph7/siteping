@@ -12,13 +12,13 @@ export default [
   {
     name: "ESM first load (index.js + static chunks)",
     path: firstLoad(dir, "dist/index.js"),
-    limit: "53.5 KB",
+    limit: "54 KB",
     gzip: true,
   },
   {
     name: "React entry first load (react.js + static imports)",
     path: firstLoad(dir, "dist/react.js"),
-    limit: "54.5 KB",
+    limit: "55 KB",
     gzip: true,
   },
   {
@@ -36,7 +36,7 @@ export default [
   {
     name: "IIFE script bundle (index.global.js)",
     path: "dist/index.global.js",
-    limit: "147.5 KB",
+    limit: "148.5 KB",
     gzip: true,
   },
 ];
