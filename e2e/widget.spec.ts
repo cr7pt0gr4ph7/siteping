@@ -412,6 +412,20 @@ test.describe("Annotation popup placement", () => {
     expect(typeRowOffset).toBeGreaterThanOrEqual(0);
   });
 
+  test("nothing animates under the open popup, and the toolbar pulses again once it is cancelled", async ({ page }) => {
+    const endless = () =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY).length,
+      );
+    await startAnnotating(page);
+    expect(await endless()).toBe(1);
+    await drawRectangle(page, 150, 250);
+    expect(await endless()).toBe(0);
+    await page.locator('body > [role="dialog"]').getByRole("button", { name: "Cancel" }).click();
+    await expect.poll(endless).toBe(1);
+  });
+
   test("moves when dragged by its background, keeping the comment focused", async ({ page }) => {
     await startAnnotating(page);
     await drawRectangle(page, 150, 250);
