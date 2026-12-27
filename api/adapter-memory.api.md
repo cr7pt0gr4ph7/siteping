@@ -22,6 +22,7 @@ Types:
 
 ```ts
 export class MemoryStore implements SitepingStore {
+    constructor(options?: MemoryStoreOptions);
     addComment(feedbackId: string, data: CommentCreateInput): Promise<CommentRecord>;
     addCommentIfAbsent(feedbackId: string, data: CommentCreateInput): Promise<CommentCreateOutcome>;
     clear(): void;
@@ -37,6 +38,10 @@ export class MemoryStore implements SitepingStore {
     private idCounter;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
+}
+
+export interface MemoryStoreOptions {
+    maxContextBytes?: number | undefined;
 }
 
 export interface SitepingStore {
