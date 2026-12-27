@@ -1235,6 +1235,15 @@ export function buildStyles(colors: ThemeColors): string {
       box-shadow: var(--sp-ring);
     }
 
+    /* An inset shadow, not a border: marking a field must not shift its text. */
+    .sp-input[aria-invalid="true"] {
+      box-shadow: inset 0 0 0 1.5px var(--sp-danger);
+    }
+
+    .sp-input[aria-invalid="true"]:focus {
+      box-shadow: inset 0 0 0 1.5px var(--sp-danger), var(--sp-ring);
+    }
+
     .sp-input-label {
       font-size: 12px;
       font-weight: 500;

@@ -1055,8 +1055,8 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
     const submitBtn = document.createElement("button");
     submitBtn.className = "sp-btn-primary";
     submitBtn.textContent = t("identity.submit");
+    // `.sp-input[aria-invalid]` draws the red border.
     const setInvalid = (input: HTMLInputElement, invalid: boolean) => {
-      input.style.borderColor = invalid ? "var(--sp-type-bug, #ef4444)" : "";
       if (invalid) input.setAttribute("aria-invalid", "true");
       else input.removeAttribute("aria-invalid");
     };
@@ -1064,12 +1064,11 @@ function promptIdentity(shadowRoot: ShadowRoot, t: TFunction, overPopup: boolean
     submitBtn.addEventListener("click", () => {
       const name = nameInput.value.trim();
       const email = emailInput.value.trim();
-      if (!name || !email) return;
       // Same pattern and length cap the server schema enforces — what the
       // modal accepts here is persisted and replayed on every submission, so
       // it must never be something the server rejects. `maxlength` covers
       // typing; this covers values set around it.
-      const nameInvalid = name.length > IDENTITY_FIELD_MAX_LENGTH;
+      const nameInvalid = !name || name.length > IDENTITY_FIELD_MAX_LENGTH;
       const emailInvalid = email.length > IDENTITY_FIELD_MAX_LENGTH || !isValidEmail(email);
       setInvalid(nameInput, nameInvalid);
       setInvalid(emailInput, emailInvalid);

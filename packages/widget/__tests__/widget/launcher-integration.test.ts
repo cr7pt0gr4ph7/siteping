@@ -885,6 +885,8 @@ describe("launcher — annotation:complete integration", () => {
       expect(mockSendFeedback).not.toHaveBeenCalled();
       // Modal still in DOM (not removed)
       expect(modal.isConnected).toBe(true);
+      expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+      expect(emailInput.hasAttribute("aria-invalid")).toBe(false);
 
       instance.destroy();
     });
@@ -903,11 +905,29 @@ describe("launcher — annotation:complete integration", () => {
       await new Promise((r) => setTimeout(r, 50));
       expect(mockSendFeedback).not.toHaveBeenCalled();
       expect(modal.isConnected).toBe(true);
+      expect(emailInput.getAttribute("aria-invalid")).toBe("true");
+      expect(nameInput.hasAttribute("aria-invalid")).toBe(false);
 
       instance.destroy();
     });
 
-    it("marks email border red on Submit with invalid email format", async () => {
+    it("marks both fields when both are blank", async () => {
+      mockGetIdentity.mockReturnValue(null);
+      const instance = launch(defaultConfig());
+      capturedBus!.emit("annotation:complete", makeAnnotationCompleteData());
+
+      const { nameInput, emailInput, submitBtn, modal } = await getIdentityModal();
+      nameInput.value = "   ";
+      submitBtn.click();
+
+      expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+      expect(emailInput.getAttribute("aria-invalid")).toBe("true");
+      expect(modal.isConnected).toBe(true);
+
+      instance.destroy();
+    });
+
+    it("marks the email field on Submit with invalid email format", async () => {
       mockGetIdentity.mockReturnValue(null);
       const instance = launch(defaultConfig());
       capturedBus!.emit("annotation:complete", makeAnnotationCompleteData());
@@ -918,10 +938,8 @@ describe("launcher — annotation:complete integration", () => {
 
       submitBtn.click();
 
-      // Border style should change, modal should still be open
+      // Field should be marked invalid, modal should still be open
       await new Promise((r) => setTimeout(r, 50));
-      expect(emailInput.style.borderColor).toBeTruthy();
-      expect(emailInput.style.borderColor).not.toBe("");
       expect(emailInput.getAttribute("aria-invalid")).toBe("true");
       expect(nameInput.hasAttribute("aria-invalid")).toBe(false);
       expect(mockSendFeedback).not.toHaveBeenCalled();
@@ -932,7 +950,6 @@ describe("launcher — annotation:complete integration", () => {
       emailInput.value = "alice@example.com";
       submitBtn.click();
       expect(emailInput.hasAttribute("aria-invalid")).toBe(false);
-      expect(emailInput.style.borderColor).toBe("");
       expect(nameInput.getAttribute("aria-invalid")).toBe("true");
       expect(modal.isConnected).toBe(true);
 
