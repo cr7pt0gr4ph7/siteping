@@ -33,8 +33,8 @@
  * The mechanism is FixThisPlz's: the prompt suggests this tab, a
  * CaptureController keeps this page in front, the widget is hidden while a
  * frame captured *after* that is grabbed, and the stream stops as soon as the
- * frame is in, on failure, or at the deadline. What differs is the masking:
- * FixThisPlz paints boxes over sensitive elements, here they are hidden along
+ * frame is in (unless the host has it kept for the next one), on failure, or at
+ * the deadline. What differs is the masking: FixThisPlz paints boxes over sensitive elements, here they are hidden along
  * with the widget, which leaves the page under them showing through, as in
  * the `html2canvas` engine.
  *
@@ -372,26 +372,77 @@ function viewport(): Area {
   return { left: 0, top: 0, right: clientWidth || window.innerWidth, bottom: clientHeight || window.innerHeight };
 }
 
+const stopStream = (stream: MediaStream | null) => {
+  for (const track of stream?.getTracks() ?? []) track.stop();
+};
+
+/** The stream of the shared tab, from the browser's prompt to its end. */
+export interface TabShare {
+  /** The kept stream, or a new one from the browser's prompt, opened before any wait. */
+  open: () => Promise<MediaStream>;
+  /** Hands a stream back after a picture: it stops, or is kept when it gave one. */
+  close: (stream: MediaStream, taken: boolean) => void;
+  /** Stops the kept stream, and keeps none from then on. */
+  dispose: () => void;
+}
+
 /**
- * Asks the visitor to share the tab and returns the area around the annotation
+ * With `keepSharing`, a stream that gave a picture serves the next ones until
+ * the visitor stops sharing. One that failed isn't kept: a new prompt is the
+ * way out of a stream that delivers nothing, or shows the wrong thing.
+ */
+export function createTabShare(keepSharing: boolean): TabShare {
+  let keep = keepSharing;
+  let kept: MediaStream | null = null;
+  return {
+    open: async () => {
+      if (kept?.getVideoTracks()[0]?.readyState === "live") return kept;
+      const { CaptureController } = globalThis as unknown as CaptureGlobals;
+      // Sharing another tab or window must not bring it to the front: this page
+      // would stop painting.
+      const controller = CaptureController ? new CaptureController() : null;
+      const stream = await navigator.mediaDevices.getDisplayMedia(
+        (controller ? { ...DISPLAY_OPTIONS, controller } : DISPLAY_OPTIONS) as DisplayMediaStreamOptions,
+      );
+      try {
+        controller?.setFocusBehavior("no-focus-change"); // must run as soon as the prompt resolves
+      } catch {
+        // A whole screen: nothing to keep in front.
+      }
+      return stream;
+    },
+    close: (stream, taken) => {
+      const next = keep && taken ? stream : null;
+      if (stream !== next) stopStream(stream);
+      if (kept !== next && kept !== stream) stopStream(kept);
+      kept = next;
+    },
+    dispose: () => {
+      keep = false;
+      stopStream(kept);
+      kept = null;
+    },
+  };
+}
+
+/**
+ * Asks the visitor to share the tab, unless `share` still has it, and returns the area around the annotation
  * from one frame of it, as far as the viewport shows it. Rejects when they
  * refuse, when they share a window or a screen, and on any failure.
  *
  * Reach it from the visitor's click with no wait in between: the browser only
  * opens the prompt on a user gesture.
  */
-export async function captureTab({ rect, isWidgetElement }: CaptureContext): Promise<ScreenshotResult> {
-  const { CaptureController } = globalThis as unknown as CaptureGlobals;
-  // Sharing another tab or window must not bring it to the front: this page
-  // would stop painting.
-  const controller = CaptureController ? new CaptureController() : null;
+export async function captureTab(
+  { rect, isWidgetElement }: CaptureContext,
+  share: TabShare,
+): Promise<ScreenshotResult> {
   const { scrollX, scrollY } = window;
-  const stream = await navigator.mediaDevices.getDisplayMedia(
-    (controller ? { ...DISPLAY_OPTIONS, controller } : DISPLAY_OPTIONS) as DisplayMediaStreamOptions,
-  );
+  const stream = await share.open();
 
   let restore = () => {};
   let expired = false;
+  let taken = false;
   const shoot = async (): Promise<ScreenshotResult> => {
     const track = stream.getVideoTracks()[0];
     if (!track) throw new Error("No video track");
@@ -441,15 +492,12 @@ export async function captureTab({ rect, isWidgetElement }: CaptureContext): Pro
   };
 
   try {
-    try {
-      controller?.setFocusBehavior("no-focus-change"); // must run as soon as the prompt resolves
-    } catch {
-      // A whole screen: nothing to keep in front.
-    }
-    return await withTimeout(shoot(), DEADLINE_MS);
+    const screenshot = await withTimeout(shoot(), DEADLINE_MS);
+    taken = true;
+    return screenshot;
   } finally {
     expired = true;
     restore();
-    for (const track of stream.getTracks()) track.stop();
+    share.close(stream, taken);
   }
 }

@@ -118,6 +118,7 @@ export type {
   SitepingStoreConfig,
   SitepingTheme,
   SitepingUnsubscribe,
+  TabCaptureEngineOptions,
 } from "./types.js";
 export {
   ANCHOR_ELEMENT_ID_MAX,

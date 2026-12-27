@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canCaptureTab, captureTab } from "../src/capture.js";
+import { canCaptureTab, captureTab as captureWith, createTabShare } from "../src/capture.js";
 import { createTabCaptureEngine } from "../src/index.js";
 
 // jsdom has no screen capture, video or canvas: these stand in for them, and
 // e2e/tab-capture.spec.ts reads the pixels in a real browser.
 
 const stop = vi.fn();
+/** The track of each stream the visitor shared. */
+let tracks: { readyState: string }[] = [];
 const getDisplayMedia = vi.fn();
 const setFocusBehavior = vi.fn();
 const drawImage = vi.fn();
@@ -17,6 +19,8 @@ const crop = () => drawImage.mock.lastCall?.slice(1, 5);
 let onGrab = () => {};
 let displaySurface = "browser";
 let dataUrl = "data:image/jpeg;base64,FRAME";
+
+const captureTab = (context: Parameters<typeof captureWith>[0]) => captureWith(context, createTabShare(false));
 
 const rect = new DOMRect(300, 200, 200, 100); // of a 1024x768 viewport
 /** What the widget passes: its own elements are marked `data-widget` here. */
@@ -36,13 +40,24 @@ function add(html: string): HTMLElement {
 
 beforeEach(() => {
   stop.mockReset();
+  tracks = [];
   setFocusBehavior.mockReset();
   drawImage.mockReset();
   onGrab = () => {};
   displaySurface = "browser";
   dataUrl = "data:image/jpeg;base64,FRAME";
-  const track = { stop, getSettings: () => ({ displaySurface }) };
-  getDisplayMedia.mockReset().mockResolvedValue({ getTracks: () => [track], getVideoTracks: () => [track] });
+  getDisplayMedia.mockReset().mockImplementation(async () => {
+    const track = {
+      readyState: "live",
+      getSettings: () => ({ displaySurface }),
+      stop: () => {
+        track.readyState = "ended";
+        stop();
+      },
+    };
+    tracks.push(track);
+    return { getTracks: () => [track], getVideoTracks: () => [track] };
+  });
   vi.stubGlobal("navigator", { mediaDevices: { getDisplayMedia } });
   vi.stubGlobal("MediaStream", class {});
   vi.stubGlobal(
@@ -268,5 +283,78 @@ describe("createTabCaptureEngine", () => {
   it("gives nothing where a tab can't be captured", async () => {
     vi.stubGlobal("navigator", {});
     expect(await createTabCaptureEngine().onScreenshot(context)).toBeNull();
+  });
+});
+
+describe("keepSharing", () => {
+  const live = () => tracks.map(({ readyState }) => readyState === "live");
+
+  it("asks on each picture by default, and stops sharing after it", async () => {
+    const engine = createTabCaptureEngine();
+    await engine.onScreenshot(context);
+    await engine.onScreenshot(context);
+    expect(getDisplayMedia).toHaveBeenCalledTimes(2);
+    expect(live()).toEqual([false, false]);
+  });
+
+  it("asks once, and takes the next pictures from the same stream", async () => {
+    const engine = createTabCaptureEngine({ keepSharing: true });
+    await engine.onScreenshot(context);
+    expect(live()).toEqual([true]);
+    expect(await engine.onScreenshot({ ...context, rect: new DOMRect(400, 300, 200, 100) })).toMatchObject({ dataUrl });
+    expect(crop()).toEqual([280, 240, 440, 220]);
+    expect(getDisplayMedia).toHaveBeenCalledOnce();
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("asks again once the visitor stopped sharing", async () => {
+    const engine = createTabCaptureEngine({ keepSharing: true });
+    await engine.onScreenshot(context);
+    (tracks[0] as { readyState: string }).readyState = "ended";
+    await engine.onScreenshot(context);
+    expect(getDisplayMedia).toHaveBeenCalledTimes(2);
+    expect(live()).toEqual([false, true]);
+  });
+
+  it("asks again after a refusal", async () => {
+    const engine = createTabCaptureEngine({ keepSharing: true });
+    getDisplayMedia.mockRejectedValueOnce(new DOMException("Permission denied", "NotAllowedError"));
+    await expect(engine.onScreenshot(context)).rejects.toThrow("Permission denied");
+    await engine.onScreenshot(context);
+    expect(getDisplayMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps neither a window nor a stream that stopped giving pictures", async () => {
+    const engine = createTabCaptureEngine({ keepSharing: true });
+    displaySurface = "window";
+    await expect(engine.onScreenshot(context)).rejects.toThrow("instead of a tab");
+    expect(live()).toEqual([false]);
+
+    displaySurface = "browser";
+    await engine.onScreenshot(context);
+    onGrab = () => {
+      throw new Error("no frame");
+    };
+    await expect(engine.onScreenshot(context)).rejects.toThrow("no frame");
+    expect(live()).toEqual([false, false]);
+  });
+
+  it("stops sharing on dispose, also when a picture is being taken", async () => {
+    const idle = createTabCaptureEngine({ keepSharing: true });
+    await idle.onScreenshot(context);
+    idle.dispose();
+    expect(live()).toEqual([false]);
+
+    const busy = createTabCaptureEngine({ keepSharing: true });
+    const shot = busy.onScreenshot(context);
+    busy.dispose();
+    await shot;
+    expect(live()).toEqual([false, false]);
+  });
+
+  it("keeps one stream only when two pictures were asked for at once", async () => {
+    const engine = createTabCaptureEngine({ keepSharing: true });
+    await Promise.all([engine.onScreenshot(context), engine.onScreenshot(context)]);
+    expect(live().filter(Boolean)).toHaveLength(1);
   });
 });

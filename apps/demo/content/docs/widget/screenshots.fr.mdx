@@ -28,7 +28,7 @@ initSiteping({
 
 | Moteur | L'image | Le client voit | Fonctionne dans |
 |---|---|---|---|
-| `"tabcapture"` | la zone autour de l'annotation, exactement comme affichée | la demande de partage d'onglet du navigateur, à chaque feedback | Chrome, Edge et Opera sur ordinateur, en HTTPS ou sur `localhost` |
+| `"tabcapture"` | la zone autour de l'annotation, exactement comme affichée | la demande de partage d'onglet du navigateur, à chaque feedback ou [une seule fois](#demander-une-seule-fois) | Chrome, Edge et Opera sur ordinateur, en HTTPS ou sur `localhost` |
 | `"html2canvas"` | la zone autour de l'annotation, reconstruite à partir du DOM ([limites](/fr/docs/known-limitations#captures-décran)) | rien | tous les navigateurs |
 
 La valeur par défaut est `{ engine: "html2canvas" }`. `screenshotEngine` est sans effet sans `enableScreenshot: true`. Un moteur inconnu est ignoré avec un avertissement dans la console.
@@ -43,10 +43,22 @@ Le moteur suivant est essayé quand un moteur n'est pas disponible, échoue, ne 
 
 | Moteur | Option | Par défaut | |
 |---|---|---|---|
+| `"tabcapture"` | `keepSharing` | `false` | Garde l'onglet partagé pour le feedback suivant, voir [Demander une seule fois](#demander-une-seule-fois) |
 | `"html2canvas"` | `quality` | `0.85` | Qualité JPEG, de 0 à 1 |
 | `"html2canvas"` | `maxWidth` | `1200` | Une image plus large est réduite à ce nombre de pixels |
 
-`"tabcapture"` n'a pas d'options.
+### Demander une seule fois
+
+Par défaut, `tabcapture` demande au client de partager l'onglet à chaque feedback. Avec `keepSharing`, la demande n'apparaît qu'au premier, et les images suivantes viennent de l'onglet déjà partagé :
+
+```ts
+screenshotEngine: { engine: "tabcapture", options: { keepSharing: true } },
+```
+
+- Le partage dure jusqu'à ce que le client l'arrête dans le navigateur, quitte ou recharge la page, ou que le widget soit détruit. Une navigation sans rechargement, comme dans une application monopage, le conserve.
+- Pendant ce temps, le navigateur indique que l'onglet est partagé. Le widget ne prend toujours une image qu'au clic sur Envoyer.
+- La demande revient après un arrêt du partage, après un refus, et après une capture qui n'a pas donné d'image.
+- Si le client a choisi un autre onglet, les images suivantes montrent aussi cet onglet, jusqu'à ce qu'il arrête le partage.
 
 ### Votre propre moteur
 
@@ -97,7 +109,7 @@ Avec `html2canvas` :
 Avec `tabcapture` :
 
 - La même zone qu'avec `html2canvas`, à la résolution de l'écran, réduite seulement si l'image dépasse le plafond de 1,5 Mo. Ce qui se trouve hors de la fenêtre manque dans l'image, et il n'y a pas d'image si l'annotation elle-même en est sortie par défilement.
-- Le widget se masque le temps de la prise de vue, et arrête le partage aussitôt après.
+- Le widget se masque le temps de la prise de vue, et arrête le partage aussitôt après, sauf avec [`keepSharing`](#demander-une-seule-fois).
 - Le navigateur propose l'onglet courant, mais le client peut choisir un autre onglet, une fenêtre ou tout l'écran. Un autre onglet donne la même zone de cet onglet. Une fenêtre ou un écran ne donne pas d'image, car la place de l'annotation y est inconnue : le moteur suivant est essayé.
 - Les navigateurs qui ne proposent pas l'onglet courant, comme Firefox et Safari, n'affichent aucune demande et passent directement au moteur suivant. Ajoutez `html2canvas` après `tabcapture` pour y avoir une image.
 

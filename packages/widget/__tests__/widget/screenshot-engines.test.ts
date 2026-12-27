@@ -4,16 +4,22 @@ import type { CustomScreenshotEngine, ScreenshotEngine } from "@siteping/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isolateFromHost } from "../../src/host-isolation.js";
 
-const mocks = vi.hoisted(() => ({ captureTab: vi.fn(), render: vi.fn(), createRender: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  captureTab: vi.fn(),
+  render: vi.fn(),
+  createRender: vi.fn(),
+  createTab: vi.fn(),
+  dispose: vi.fn(),
+}));
 
 vi.mock("@siteping/screenshot-tabcapture", () => ({
-  createTabCaptureEngine: () => ({ onScreenshot: mocks.captureTab }),
+  createTabCaptureEngine: mocks.createTab,
 }));
 vi.mock("@siteping/screenshot-html2canvas", () => ({
   createHtml2CanvasEngine: mocks.createRender,
 }));
 
-const { preloadScreenshotEngines, resolveScreenshotEngines, takeScreenshot } = await import(
+const { disposeScreenshotEngines, preloadScreenshotEngines, resolveScreenshotEngines, takeScreenshot } = await import(
   "../../src/screenshot-engines.js"
 );
 
@@ -32,6 +38,8 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   mocks.captureTab.mockReset().mockResolvedValue(TAB);
+  mocks.dispose.mockReset();
+  mocks.createTab.mockReset().mockReturnValue({ onScreenshot: mocks.captureTab, dispose: mocks.dispose });
   mocks.render.mockReset().mockResolvedValue(RENDERED);
   mocks.createRender.mockReset().mockReturnValue({ onScreenshot: mocks.render });
 });
@@ -137,6 +145,48 @@ describe("takeScreenshot", () => {
     const fresh = await import("../../src/screenshot-engines.js");
     fresh.preloadScreenshotEngines([HTML2CANVAS]);
     expect(await fresh.takeScreenshot(rect, [TABCAPTURE])).toEqual(TAB);
+  });
+});
+
+describe("disposeScreenshotEngines", () => {
+  const KEEP = { engine: "tabcapture", options: { keepSharing: true } } as const;
+
+  it("ends what the engine kept since the first image, which the next ones reused", async () => {
+    const engines = resolveScreenshotEngines(true, KEEP);
+    await takeScreenshot(rect, engines);
+    await takeScreenshot(rect, engines);
+    expect(mocks.createTab).toHaveBeenCalledExactlyOnceWith({ keepSharing: true });
+    expect(mocks.dispose).not.toHaveBeenCalled();
+    disposeScreenshotEngines(engines);
+    expect(mocks.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves another widget with the same configuration alone", async () => {
+    const [first, second] = [resolveScreenshotEngines(true, KEEP), resolveScreenshotEngines(true, KEEP)];
+    await takeScreenshot(rect, first);
+    disposeScreenshotEngines(second);
+    expect(mocks.dispose).not.toHaveBeenCalled();
+  });
+
+  it("opens no prompt afterwards for an image already being taken", async () => {
+    const engines = resolveScreenshotEngines(true, [HTML2CANVAS, KEEP]);
+    mocks.render.mockImplementation(async () => {
+      disposeScreenshotEngines(engines);
+      return null;
+    });
+    expect(await takeScreenshot(rect, engines)).toBeNull();
+
+    vi.resetModules();
+    const fresh = await import("../../src/screenshot-engines.js");
+    const loading = fresh.resolveScreenshotEngines(true, KEEP);
+    const taken = fresh.takeScreenshot(rect, loading);
+    fresh.disposeScreenshotEngines(loading);
+    expect(await taken).toBeNull();
+    expect(mocks.captureTab).not.toHaveBeenCalled();
+  });
+
+  it("does nothing to a custom engine", () => {
+    expect(() => disposeScreenshotEngines([{ onScreenshot: () => null }])).not.toThrow();
   });
 });
 

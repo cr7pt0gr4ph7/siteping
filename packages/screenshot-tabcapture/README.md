@@ -6,6 +6,8 @@
 
 The widget and the elements masked with `data-siteping-ignore="true"` are hidden while the picture is taken. When a tab can't be captured, or the visitor refuses or shares a window or a screen, the next engine is tried.
 
+With `keepSharing`, the engine keeps the stream for the next picture, until the visitor stops sharing or the widget disposes of the engine.
+
 End-user documentation lives at [siteping.dev/docs/widget/screenshots](https://siteping.dev/docs/widget/screenshots).
 
 ## License
