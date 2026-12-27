@@ -104,8 +104,18 @@ export class Popup {
   private stopKeyboardTracking: (() => void) | null = null;
   /** Bands the card must not cover, for the current `show()`. */
   private insets: ViewportInsets = NO_VIEWPORT_INSETS;
-  /** The drag in progress: its pointer, and the card's origin relative to it. */
-  private drag: { pointerId: number; dx: number; dy: number } | null = null;
+  /** The drag in progress. */
+  private drag: {
+    pointerId: number;
+    /** Where the pointer went down. */
+    x: number;
+    y: number;
+    /** The card's position and size at that moment. */
+    from: { top: number; left: number };
+    size: { width: number; height: number };
+    /** Where the card is now, or null until the pointer moves. */
+    to: { top: number; left: number } | null;
+  } | null = null;
 
   /**
    * True from `show()` until its promise settles — through typing, the
@@ -465,9 +475,7 @@ export class Popup {
     style.borderRadius = this.sheet ? "16px 16px 0 0" : "18px";
     // The sheet is solid grouped background (it covers half the screen and
     // holds the keyboard's focus); the card is material, lit along its top edge.
-    style.background = this.sheet ? surface.grouped : surface.material;
-    style.backdropFilter = this.sheet ? "none" : MATERIAL_BLUR;
-    style.setProperty("-webkit-backdrop-filter", this.sheet ? "none" : MATERIAL_BLUR);
+    this.paintSurface(this.sheet);
     style.boxShadow = this.sheet
       ? `0 -0.5px 0 ${surface.hairline}, 0 -10px 40px rgba(0, 0, 0, 0.16)`
       : `inset 0 0.5px 0 ${surface.edge}, ${surface.shadowCard}`;
@@ -530,6 +538,12 @@ export class Popup {
   /**
    * Drag the card by its background: anywhere but its controls. It stays
    * inside the viewport and off the toolbar; the next `show()` places it anew.
+   *
+   * Each move must stay cheap for the compositor to keep up: the card moves
+   * by `translate` (`left` / `top` would lay out and repaint it every frame),
+   * its size is read once, and it turns solid meanwhile, since the backdrop
+   * blur is computed again at every position. `translate`, not `transform`,
+   * which the entry animation owns and transitions.
    */
   private attachDrag(): void {
     addSurfacePointerDownListener(this.root, (e) => {
@@ -537,8 +551,11 @@ export class Popup {
       // From the inline position, not the rendered box: the entry transform scales that one.
       this.drag = {
         pointerId: e.pointerId,
-        dx: Number.parseFloat(this.root.style.left) - e.clientX,
-        dy: Number.parseFloat(this.root.style.top) - e.clientY,
+        x: e.clientX,
+        y: e.clientY,
+        from: { top: Number.parseFloat(this.root.style.top), left: Number.parseFloat(this.root.style.left) },
+        size: this.measure(),
+        to: null,
       };
       this.root.style.cursor = "grabbing";
       this.root.setPointerCapture?.(e.pointerId);
@@ -548,15 +565,20 @@ export class Popup {
       if (this.isDragHandle(e)) e.preventDefault();
     });
     this.root.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== this.drag?.pointerId) return;
-      const { top, left } = clampPopupPosition(
-        { top: e.clientY + this.drag.dy, left: e.clientX + this.drag.dx },
-        this.measure(),
+      const { drag } = this;
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      if (!drag.to) {
+        this.root.style.willChange = "translate";
+        this.paintSurface(true);
+      }
+      const { from } = drag;
+      drag.to = clampPopupPosition(
+        { top: from.top + e.clientY - drag.y, left: from.left + e.clientX - drag.x },
+        drag.size,
         { width: window.innerWidth, height: window.innerHeight },
         this.insets,
       );
-      this.root.style.top = `${top}px`;
-      this.root.style.left = `${left}px`;
+      this.root.style.translate = `${drag.to.left - from.left}px ${drag.to.top - from.top}px`;
     });
     const release = (e: PointerEvent) => {
       if (e.pointerId === this.drag?.pointerId) this.endDrag();
@@ -567,8 +589,26 @@ export class Popup {
 
   private endDrag(): void {
     if (!this.drag) return;
+    const { to } = this.drag;
+    const { style } = this.root;
     this.drag = null;
-    this.root.style.cursor = "";
+    style.cursor = "";
+    if (!to) return;
+    style.top = `${to.top}px`;
+    style.left = `${to.left}px`;
+    style.translate = "";
+    style.willChange = "";
+    this.paintSurface(false);
+  }
+
+  /** The popup's own surface: solid grouped background, or translucent material over the blurred page. */
+  private paintSurface(solid: boolean): void {
+    const { style } = this.root;
+    const { surface } = this.colors;
+    const filter = solid ? "none" : MATERIAL_BLUR;
+    style.background = solid ? surface.grouped : surface.material;
+    style.backdropFilter = filter;
+    style.setProperty("-webkit-backdrop-filter", filter);
   }
 
   /** Whether a press lands on the card's background: not on a control, nor on its scrollbar. */

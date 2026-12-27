@@ -1674,7 +1674,11 @@ describe("Popup dragging", () => {
     target.dispatchEvent(event);
     return event;
   };
-  const position = () => [el.style.left, el.style.top];
+  /** Where the card shows: its position, plus the `translate` that moves it during a drag. */
+  const position = () => {
+    const [x = 0, y = 0] = (el.style.translate || "0 0").split(" ").map(Number.parseFloat);
+    return [`${Number.parseFloat(el.style.left) + x}px`, `${Number.parseFloat(el.style.top) + y}px`];
+  };
 
   it("follows the pointer from its background, until the release", () => {
     void popup.show(makeBounds());
@@ -1711,6 +1715,24 @@ describe("Popup dragging", () => {
       expect(position()).toEqual(["100px", "158px"]);
     },
   );
+
+  it("moves without layout nor blur, and settles into place on release", () => {
+    void popup.show(makeBounds());
+    const { background } = el.style;
+    fire("pointerdown", el, 110, 165);
+    // A plain press leaves the look alone
+    expect(el.style.background).toBe(background);
+
+    fire("pointermove", el, 310, 265);
+    expect([el.style.left, el.style.top, el.style.translate]).toEqual(["100px", "158px", "200px 100px"]);
+    expect(el.style.backdropFilter).toBe("none");
+    expect(el.style.background).not.toBe(background);
+
+    fire("pointerup", el, 310, 265);
+    expect([el.style.left, el.style.top, el.style.translate]).toEqual(["300px", "258px", ""]);
+    expect(el.style.backdropFilter).toContain("blur");
+    expect(el.style.background).toBe(background);
+  });
 
   it("ignores a secondary button and a second pointer", () => {
     void popup.show(makeBounds());
@@ -1755,6 +1777,6 @@ describe("Popup dragging", () => {
     fire("pointerdown", el, 110, 700);
     expect(el.style.cursor).toBe("");
     fire("pointermove", el, 310, 265);
-    expect(position()).toEqual(["0px", "auto"]);
+    expect([el.style.left, el.style.top, el.style.translate || ""]).toEqual(["0px", "auto", ""]);
   });
 });
