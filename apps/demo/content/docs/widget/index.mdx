@@ -18,7 +18,7 @@ const siteping = initSiteping({
 });
 ```
 
-`initSiteping` is the package's main runtime export, alongside the two i18n helpers (`registerLocale`, `loadLocale`) and the TypeScript types. Its first load weighs about **51 kB gzipped** — the ESM entry plus the chunk it imports, everything a browser downloads before the widget runs. The heavier parts load on demand: the panel (about 21 kB more) when it first opens, a non-English dictionary for its locale, the screenshot engine for the first capture. It renders inside a closed Shadow DOM so your page styles and the widget's never collide.
+`initSiteping` is the package's main runtime export, alongside the two i18n helpers (`registerLocale`, `loadLocale`) and the TypeScript types. Its first load weighs about **53 kB gzipped** — the ESM entry plus the chunk it imports, everything a browser downloads before the widget runs. The heavier parts load on demand: the panel (about 21 kB more) when it first opens, a non-English dictionary for its locale, the screenshot engine for the first capture. It renders inside a closed Shadow DOM so your page styles and the widget's never collide.
 
 ## When the widget shows — and when it doesn't
 
@@ -60,6 +60,7 @@ siteping.open();                  // open the feedback panel
 siteping.close();                 // close it
 await siteping.refresh();         // re-fetch feedbacks for the current page; resolves when shown, never rejects
 siteping.focusFeedback(id);       // scroll to + highlight a marker; false when none is on the page
+await siteping.annotate({ ... });  // record a feedback without the UI, see below
 const off = siteping.on("feedback:sent", (feedback) => { ... });
 siteping.destroy();               // release this handle; the last one tears down and restores all patched globals
 ```
@@ -76,6 +77,31 @@ siteping.destroy();               // release this handle; the last one tears dow
 | `feedback:error` | the `Error` | A feedback API call failed — same payload as the `onError` config callback, which additionally receives [panel action](/docs/widget/panel-actions#errors) failures |
 | `panel:open` / `panel:close` | — | The panel opened / closed |
 | `annotation:start` / `annotation:end` | — | An annotation session started / ended. `end` fires whether the user submitted or cancelled, and both entry paths — the FAB and [right-click comments](/docs/widget/right-click) — emit the symmetric pair, so you can pause chat bubbles or analytics overlays in between |
+
+### Recording from a script
+
+`annotate()` pins a feedback to an element as a reviewer would, with no UI: for an end-to-end test, or a coding agent that drives a browser.
+
+```ts
+const feedback = await siteping.annotate({
+  target: "#checkout button[type=submit]",
+  message: "The button stays disabled after the form is filled in.",
+  type: "bug",
+});
+```
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `target` | `Element` \| `string` | — | The element, or a CSS selector that matches **exactly one**. It must be rendered |
+| `message` | `string` | — | The comment |
+| `type` | `"question"` \| `"change"` \| `"bug"` \| `"other"` | `"other"` | The feedback type |
+| `region` | `{ xPct, yPct, wPct, hPct }` | the whole element | The part to outline, as fractions of the element's box (`0` to `1`) |
+| `identity` | `{ name, email }` | the config's `identity`, then the one saved in this browser | The author. Without any, the call rejects: it never opens the identity prompt |
+| `screenshot` | `boolean` | `enableScreenshot` | Attach a [screenshot](/docs/widget/screenshots) |
+
+It resolves with the stored feedback, which gets its pin and fires `feedback:sent` like any other. It rejects when nothing was recorded: invalid options (code `"VALIDATION"`), a failed call, or a widget that was skipped or destroyed. A failed call is retried like a visitor's, but never put in the offline queue, so calling again can't be doubled by a later replay. After a `"NETWORK"` or `"TIMEOUT"` error the first attempt may still have reached the server: check the list before calling again.
+
+A script that can't reach the instance, because a bundler hides it, uses [`automation`](/docs/widget/configuration#automation). For Claude, there are [ready-made skills](/docs/agent-skills).
 
 ## React
 

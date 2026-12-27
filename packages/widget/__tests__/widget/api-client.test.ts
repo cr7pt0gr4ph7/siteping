@@ -232,6 +232,23 @@ describe("ApiClient", () => {
     vi.unstubAllGlobals();
   });
 
+  it("queues nothing with queue: false, so the caller's own retry can't duplicate", async () => {
+    const store = stubLocalStorage();
+    vi.useFakeTimers();
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const promise = client.sendFeedback(basePayload, { queue: false }).catch((e: Error) => e);
+    await drainRetryBackoff();
+    const error = await promise;
+    expect(error).toBeInstanceOf(SitepingNetworkError);
+    vi.useRealTimers();
+
+    expect(readQueue(store)).toEqual([]);
+    expect(queueOutcome(error)).toBeUndefined();
+
+    vi.unstubAllGlobals();
+  });
+
   async function failWithNetworkError(payload: FeedbackPayload): Promise<void> {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
     await expectTransientFailure(client, payload);

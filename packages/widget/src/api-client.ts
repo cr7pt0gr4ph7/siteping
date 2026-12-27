@@ -28,7 +28,8 @@ import { ownFeedback } from "./own-feedback.js";
  * this interface, allowing the widget to work identically in either mode.
  */
 export interface WidgetClient {
-  sendFeedback(payload: FeedbackPayload): Promise<FeedbackResponse>;
+  /** `queue: false`: a transient failure is not saved for a replay on the next page load. */
+  sendFeedback(payload: FeedbackPayload, options?: { queue?: boolean }): Promise<FeedbackResponse>;
   getFeedbacks(projectName: string, options?: GetFeedbacksOptions): Promise<FeedbackResponseList>;
   resolveFeedback(id: string, resolved: boolean): Promise<FeedbackResponse>;
   deleteFeedback(id: string): Promise<void>;
@@ -526,7 +527,7 @@ export class ApiClient implements WidgetClient {
     }
   }
 
-  async sendFeedback(payload: FeedbackPayload): Promise<FeedbackResponse> {
+  async sendFeedback(payload: FeedbackPayload, { queue = true } = {}): Promise<FeedbackResponse> {
     const label = "Failed to send feedback";
     // Only put `screenshotRegion` on the wire when a region was actually
     // captured — servers that predate the field would otherwise reject an
@@ -548,7 +549,7 @@ export class ApiClient implements WidgetClient {
       // Queue the wire shape (region stripped when absent) so a later
       // flushRetryQueue replays exactly what a fresh POST would send — but
       // only when a replay can succeed (see `isTransientFailure`).
-      if (isTransientFailure(error)) queueOutcomes.set(error, await queueForRetry(this.endpoint, body));
+      if (queue && isTransientFailure(error)) queueOutcomes.set(error, await queueForRetry(this.endpoint, body));
       throw error;
     }
   }

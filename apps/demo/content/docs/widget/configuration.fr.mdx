@@ -69,6 +69,14 @@ function mountFeedback(config: SitepingHttpConfig) { /* endpoint garanti */ }
 
 Pour un client qui relit pendant que votre équipe trie. En plus, le widget masque ce que le serveur interdit à ce visiteur (ses [`permissions`](/fr/docs/server#ce-que-chaque-appelant-peut-faire)) : un widget public devant une `apiKey` ne propose aucun bouton qui répondrait `401`, même sans `readOnly`. Dans les deux cas, il ne fait que masquer : c'est le serveur qui décide de ce qu'il accepte.
 
+## Automatisation
+
+| Option | Type | Défaut | Ce que ça fait |
+|---|---|---|---|
+| `automation` | `boolean` | `false` | Expose [`annotate()`](/fr/docs/widget#enregistrer-depuis-un-script), `focusFeedback()` et `refresh()` dans `window.__siteping`, jusqu'à la destruction du widget |
+
+Un script exécuté dans la page, par un test de bout en bout ou un [agent de code](/fr/docs/agent-skills), peut ainsi enregistrer un feedback même quand un bundler masque l'instance. À n'activer qu'en développement et en préproduction : n'importe quel script de la page, tiers compris, peut alors envoyer un feedback sous l'identité enregistrée du visiteur.
+
 ## Cadrage par page
 
 | Option | Type | Défaut | Ce que ça fait |

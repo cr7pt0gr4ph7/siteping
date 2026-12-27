@@ -18,7 +18,7 @@ const siteping = initSiteping({
 });
 ```
 
-`initSiteping` est l'export runtime principal du package, aux côtés des deux helpers i18n (`registerLocale`, `loadLocale`) et des types TypeScript. Son premier chargement pèse environ **51 kB gzip** — l'entrée ESM et le chunk qu'elle importe, tout ce que le navigateur télécharge avant que le widget s'exécute. Les parties lourdes se chargent à la demande : le panneau (une vingtaine de kB de plus) à sa première ouverture, le dictionnaire d'une locale non anglaise, le moteur de capture à la première capture. Il s'affiche dans un Shadow DOM fermé — les styles de votre page et ceux du widget ne peuvent jamais se marcher dessus.
+`initSiteping` est l'export runtime principal du package, aux côtés des deux helpers i18n (`registerLocale`, `loadLocale`) et des types TypeScript. Son premier chargement pèse environ **53 kB gzip** — l'entrée ESM et le chunk qu'elle importe, tout ce que le navigateur télécharge avant que le widget s'exécute. Les parties lourdes se chargent à la demande : le panneau (une vingtaine de kB de plus) à sa première ouverture, le dictionnaire d'une locale non anglaise, le moteur de capture à la première capture. Il s'affiche dans un Shadow DOM fermé — les styles de votre page et ceux du widget ne peuvent jamais se marcher dessus.
 
 ## Quand le widget s'affiche — et quand il ne s'affiche pas
 
@@ -60,6 +60,7 @@ siteping.open();                  // ouvrir le panneau de feedback
 siteping.close();                 // le fermer
 await siteping.refresh();         // recharger les feedbacks de la page ; résout une fois affichés, ne rejette jamais
 siteping.focusFeedback(id);       // faire défiler jusqu'à un marqueur et le mettre en évidence ; false si aucun n'est sur la page
+await siteping.annotate({ ... });  // enregistrer un feedback sans l'interface, voir plus bas
 const off = siteping.on("feedback:sent", (feedback) => { ... });
 siteping.destroy();               // libère ce handle ; le dernier démonte tout et restaure les globals patchés
 ```
@@ -76,6 +77,31 @@ siteping.destroy();               // libère ce handle ; le dernier démonte tou
 | `feedback:error` | l'`Error` | Un appel à l'API de feedback a échoué — même charge utile que le callback de config `onError`, qui reçoit en plus les échecs des [actions du panneau](/fr/docs/widget/panel-actions#erreurs) |
 | `panel:open` / `panel:close` | — | Le panneau s'est ouvert / fermé |
 | `annotation:start` / `annotation:end` | — | Une session d'annotation a commencé / s'est terminée. `end` se déclenche que l'utilisateur ait envoyé ou annulé, et les deux points d'entrée — le bouton flottant et les [commentaires au clic droit](/fr/docs/widget/right-click) — émettent la paire symétrique : de quoi mettre en pause vos bulles de chat ou vos overlays d'analytics entre les deux |
+
+### Enregistrer depuis un script
+
+`annotate()` épingle un feedback à un élément comme le ferait un relecteur, sans interface : pour un test de bout en bout, ou un agent de code qui pilote un navigateur.
+
+```ts
+const feedback = await siteping.annotate({
+  target: "#checkout button[type=submit]",
+  message: "Le bouton reste désactivé une fois le formulaire rempli.",
+  type: "bug",
+});
+```
+
+| Option | Type | Défaut | Ce que ça fait |
+|---|---|---|---|
+| `target` | `Element` \| `string` | — | L'élément, ou un sélecteur CSS qui en désigne **exactement un**. Il doit être affiché |
+| `message` | `string` | — | Le commentaire |
+| `type` | `"question"` \| `"change"` \| `"bug"` \| `"other"` | `"other"` | Le type de feedback |
+| `region` | `{ xPct, yPct, wPct, hPct }` | l'élément entier | La partie à encadrer, en fractions de la boîte de l'élément (de `0` à `1`) |
+| `identity` | `{ name, email }` | l'`identity` de la config, puis celle enregistrée dans ce navigateur | L'auteur. Sans aucune des deux, l'appel est rejeté : il n'ouvre jamais la demande d'identité |
+| `screenshot` | `boolean` | `enableScreenshot` | Joindre une [capture d'écran](/fr/docs/widget/screenshots) |
+
+La promesse se résout avec le feedback enregistré, qui reçoit son épingle et déclenche `feedback:sent` comme n'importe quel autre. Elle est rejetée quand rien n'a été enregistré : options invalides (code `"VALIDATION"`), appel en échec, ou widget non affiché ou détruit. Un appel en échec est retenté comme celui d'un visiteur, mais jamais mis dans la file hors ligne : un nouvel appel ne peut donc pas être doublé par un renvoi ultérieur. Après une erreur `"NETWORK"` ou `"TIMEOUT"`, la première tentative a pu atteindre le serveur : vérifiez la liste avant de rappeler.
+
+Un script qui n'a pas accès à l'instance, parce qu'un bundler la masque, passe par [`automation`](/fr/docs/widget/configuration#automatisation). Pour Claude, il existe des [skills prêts à l'emploi](/fr/docs/agent-skills).
 
 ## React
 
