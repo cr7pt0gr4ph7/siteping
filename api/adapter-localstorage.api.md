@@ -46,6 +46,7 @@ export class LocalStorageStore implements SitepingStore {
 
 export interface LocalStorageStoreOptions {
     key?: string | undefined;
+    maxContextBytes?: number | undefined;
 }
 
 export interface SitepingStore {
