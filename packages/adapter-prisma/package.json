@@ -1,0 +1,76 @@
+{
+  "name": "@siteping/adapter-prisma",
+  "version": "0.7.2",
+  "description": "Prisma adapter for Siteping — server-side request handlers",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup && node ../../scripts/fix-dts.mjs dist",
+    "check": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "siteping",
+    "prisma",
+    "adapter",
+    "feedback",
+    "api-handler",
+    "nextjs",
+    "feedback-api",
+    "self-hosted",
+    "typescript"
+  ],
+  "author": "neosianexus",
+  "license": "MIT",
+  "homepage": "https://siteping.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siteping/siteping.git",
+    "directory": "packages/adapter-prisma"
+  },
+  "bugs": {
+    "url": "https://github.com/siteping/siteping/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@siteping/server": "^0.2.5"
+  },
+  "devDependencies": {
+    "@prisma/adapter-libsql": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@siteping/core": "0.7.2",
+    "@siteping/screenshot-storage": "0.2.3",
+    "prisma": "7.10.1"
+  },
+  "peerDependencies": {
+    "@prisma/client": "^5.0.0 || ^6.0.0 || ^7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@prisma/client": {
+      "optional": true
+    }
+  }
+}

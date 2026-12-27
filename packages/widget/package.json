@@ -1,0 +1,103 @@
+{
+  "name": "@siteping/widget",
+  "version": "0.12.7",
+  "description": "Feedback widget for client review during development — annotations, bugs, questions directly on the site",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "script": "./dist/index.global.js",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "require": {
+        "types": "./dist/react.d.cts",
+        "default": "./dist/react.cjs"
+      }
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "jsdelivr": "./dist/index.global.js",
+  "unpkg": "./dist/index.global.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsup && node ../../scripts/fix-dts.mjs dist && node scripts/verify-dist-guard.mjs",
+    "check": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "size": "NODE_PATH=./node_modules size-limit"
+  },
+  "keywords": [
+    "feedback",
+    "widget",
+    "annotation",
+    "client-review",
+    "development",
+    "bug-reporting",
+    "visual-feedback",
+    "website-feedback",
+    "dom-annotation",
+    "self-hosted",
+    "open-source",
+    "shadow-dom",
+    "lightweight"
+  ],
+  "author": "neosianexus",
+  "license": "MIT",
+  "homepage": "https://siteping.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siteping/siteping.git",
+    "directory": "packages/widget"
+  },
+  "bugs": {
+    "url": "https://github.com/siteping/siteping/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@medv/finder": "^4.0.2",
+    "html2canvas-pro": "^2.5.2"
+  },
+  "devDependencies": {
+    "@siteping/adapter-localstorage": "0.6.1",
+    "@siteping/adapter-memory": "0.6.1",
+    "@siteping/core": "0.7.2",
+    "@siteping/screenshot-html2canvas": "0.0.0",
+    "@siteping/screenshot-tabcapture": "0.0.0",
+    "@size-limit/file": "^14.3.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "size-limit": "^14.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}
