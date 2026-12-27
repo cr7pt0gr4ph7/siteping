@@ -42,3 +42,15 @@ Rank by impact (blocked visitors first, then wrong content, then appearance) and
 - Scale the length to the amount: a handful of feedbacks needs a few lines, not four sections.
 
 Answer in the user's language. Write a file only if they ask for one.
+
+## A Markdown file
+
+When the user wants the feedback itself as a document, rather than your analysis, `scripts/report.mjs` in this skill's directory turns a JSON file into a Markdown one:
+
+```bash
+node <skill>/scripts/report.mjs feedbacks-my-project-2026-01-31.json --output feedback.md
+```
+
+It reads the panel's export, or the output of `feedback.mjs --format json` (`-` reads it from stdin). It writes the counts, then every active feedback by page with its element, errors and replies, then the closed ones in a line each. Pass `--force` to replace a file only once you know the user doesn't need the old one.
+
+The script doesn't group feedback into themes. If the user wants both, put your summary above what it wrote, under a heading that says it is yours.

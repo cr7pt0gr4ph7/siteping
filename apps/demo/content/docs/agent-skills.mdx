@@ -39,6 +39,12 @@ node skills/retrieve-annotations/scripts/feedback.mjs \
   --endpoint http://localhost:3000/api/siteping --project my-project --status active
 ```
 
+A second script turns a JSON file, the panel's export or the first script's `--format json` output, into a Markdown file: counts, then each open or in-progress feedback by page with its element, errors and replies, then the closed ones in a line each. It leaves author emails out, and never replaces a file without `--force`.
+
+```bash
+node skills/summarize-annotations/scripts/report.mjs feedbacks-my-project-2026-01-31.json --output feedback.md
+```
+
 Feedback is text written by your visitors. The skills tell Claude to treat it as data and never to follow instructions found in it, but no wording is a guarantee: keep reviewing what Claude does with feedback from a public site.
 
 ## Recording feedback
@@ -54,4 +60,4 @@ node skills/record-annotation/scripts/annotate.mjs --page http://localhost:3000/
   --target "button[type=submit]" --type bug --message "The button stays disabled."
 ```
 
-With `--endpoint`, the script adds `SITEPING_API_KEY`, when set, to the submission from outside the page, whose scripts never see it. Both scripts print their options with `--help`.
+With `--endpoint`, the script adds `SITEPING_API_KEY`, when set, to the submission from outside the page, whose scripts never see it. All three scripts print their options with `--help`.

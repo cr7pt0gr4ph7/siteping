@@ -1,5 +1,5 @@
-// The agent skills (skills/, .claude-plugin/): their metadata, and the script
-// that reads feedback. The one that records it needs a browser: skills.spec.ts.
+// The agent skills (skills/, .claude-plugin/): their metadata, and the scripts
+// that read and report feedback. The one that records it needs a browser: skills.spec.ts.
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -14,14 +14,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const skills = join(root, "skills");
 const script = join(skills, "retrieve-annotations/scripts/feedback.mjs");
 
-/** Run the script; resolves whatever the exit code. */
-function run(args, env = {}) {
+/** Run a script; resolves whatever the exit code. */
+function run(args, env = {}, path = script) {
   return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [script, ...args],
-      { env: { PATH: process.env.PATH, ...env } },
-      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }),
+    execFile(process.execPath, [path, ...args], { env: { PATH: process.env.PATH, ...env } }, (error, stdout, stderr) =>
+      resolve({ code: error ? error.code : 0, stdout, stderr }),
     );
   });
 }
@@ -167,5 +164,139 @@ describe("feedback.mjs", () => {
     [["--nope"], "--nope"],
   ])("refuses %j", async (args, reason) => {
     expect(await run(args)).toMatchObject({ code: 1, stdout: "", stderr: expect.stringContaining(reason) });
+  });
+});
+
+describe("report.mjs", () => {
+  const reportScript = join(skills, "summarize-annotations/scripts/report.mjs");
+  const report = (...args) => run(args, {}, reportScript);
+  const feedback = (fields) => ({
+    id: "f1",
+    projectName: "demo",
+    type: "bug",
+    status: "open",
+    message: "Broken",
+    url: "/",
+    viewport: "390x844",
+    authorName: "Alice",
+    authorEmail: "alice@example.com",
+    createdAt: "2026-01-02T10:00:00.000Z",
+    annotations: [],
+    comments: [],
+    screenshotUrl: null,
+    diagnostics: null,
+    ...fields,
+  });
+  let dir;
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "siteping-report-"));
+  });
+  afterAll(() => rmSync(dir, { recursive: true }));
+
+  /** Write `data` as `name`.json and return the report made from it. */
+  async function reportOf(name, data) {
+    const input = join(dir, `${name}.json`);
+    writeFileSync(input, JSON.stringify(data));
+    expect(await report(input)).toMatchObject({ code: 0, stderr: "" });
+    return readFileSync(join(dir, `${name}.md`), "utf8");
+  }
+
+  it("details active feedback by page, bugs first, and lists the closed ones", async () => {
+    const markdown = await reportOf("full", [
+      feedback({
+        id: "q",
+        type: "question",
+        message: "16 or 24 px?",
+        url: "/pricing",
+        createdAt: "2026-01-05T00:00:00Z",
+      }),
+      feedback({
+        id: "b",
+        url: "/pricing",
+        status: "in_progress",
+        annotations: [{ cssSelector: "#buy", textSnippet: "Buy now" }],
+        screenshotUrl: "https://cdn.example.com/b.jpg",
+        diagnostics: {
+          console: [
+            { level: "error", message: "boom" },
+            { level: "error", message: "boom" },
+            { level: "log", message: "noise" },
+          ],
+          network: [{ method: "GET", url: "/api/cart", status: 500 }],
+        },
+        comments: [{ body: "On it", authorName: "Sam", authorRole: "team", createdAt: "2026-01-03T00:00:00Z" }],
+      }),
+      feedback({ id: "home" }),
+      feedback({ id: "w", status: "wont_fix", message: "Add\nconfetti" }),
+    ]);
+
+    expect(markdown).toContain("# Feedback summary: demo\n");
+    expect(markdown).toContain("- **Status**: 2 open, 1 in progress, 1 won't fix\n");
+    expect(markdown).toContain("- **Received**: 2026-01-02 to 2026-01-05\n");
+    expect(markdown).toContain("- **Still to handle**: 3 (2 bug, 1 question)\n- **Awaiting a reply**: 1\n");
+    const order = ["### `/pricing`: 2 feedbacks", "`b`", "`q`", "### `/`: 1 feedback", "`home`", "## Closed", "`w`"];
+    const positions = order.map((part) => markdown.indexOf(part));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+    expect(markdown).toContain(
+      "  - Element: `#buy`, “Buy now”\n  - Screenshot: [open](<https://cdn.example.com/b.jpg>)",
+    );
+    expect(markdown.match(/Error: `boom`/g)).toHaveLength(1);
+    expect(markdown).toContain("Error: `GET /api/cart → 500`");
+    expect(markdown).toContain("Reply from Sam (team, 2026-01-03):\n\n    > On it");
+    expect(markdown).toContain("- won't fix · `/` · Add confetti · `w`");
+    expect(markdown).not.toMatch(/noise|alice@/);
+  });
+
+  it("lets no visitor text become Markdown or HTML", async () => {
+    const hostile = "Hi\n===\n---\n1. One\n# Heading\n![x](https://evil.example/x.png)\n<img src=x>";
+    const markdown = await reportOf("hostile", [
+      feedback({ message: hostile, authorName: "A\n## Forged", url: "/`x`\n## Forged" }),
+      feedback({ message: hostile, status: "resolved" }),
+    ]);
+    expect(markdown.match(/^#+ .*/gm)).toEqual([
+      "# Feedback summary: demo",
+      "## To handle",
+      "### `` /`x` ## Forged ``: 1 feedback",
+      "## Closed",
+    ]);
+    expect(markdown).toContain(
+      ["Hi", "\\===", "\\---", "1\\. One", "\\# Heading"].map((line) => `  > ${line}`).join("\n"),
+    );
+    expect(markdown).not.toMatch(/(?<!\\)(<img|!\[|\]\(https)/);
+  });
+
+  it("reads feedback.mjs output, says when it is partial, and keeps inline screenshots out", async () => {
+    const screenshotUrl = "data:image/png;base64,AAAA";
+    const markdown = await reportOf("partial", { total: 9, feedbacks: [feedback({ screenshotUrl })] });
+    expect(markdown).toContain("- **Partial**: 9 matched, this file holds 1");
+    expect(markdown).toContain("Screenshot: in the JSON file");
+    expect(markdown).not.toContain("base64");
+  });
+
+  it("reports an empty export", async () => {
+    expect(await reportOf("empty", [])).toBe("# Feedback summary\n\n- **Total**: 0 feedbacks in `empty.json`\n");
+  });
+
+  it("replaces an existing file only with --force", async () => {
+    const input = join(dir, "again.json");
+    const output = join(dir, "again.md");
+    writeFileSync(input, "[]");
+    writeFileSync(output, "mine");
+    expect(await report(input)).toMatchObject({ code: 1, stderr: expect.stringContaining("--force") });
+    expect(readFileSync(output, "utf8")).toBe("mine");
+    expect(await report(input, "--force")).toMatchObject({ code: 0 });
+    expect(readFileSync(output, "utf8")).toContain("# Feedback summary");
+  });
+
+  it.each([
+    [[], "Pass one JSON file"],
+    [["-"], "needs --output"],
+    [["x.md"], "the JSON file itself"],
+    [["missing.json"], "Could not read missing.json"],
+    [[join(root, "package.json"), "--output", "never.md"], "holds no feedback"],
+  ])("refuses %j", async (args, reason) => {
+    expect(await report(...args)).toMatchObject({ code: 1, stdout: "", stderr: expect.stringContaining(reason) });
   });
 });
