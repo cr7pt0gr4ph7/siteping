@@ -15,7 +15,12 @@ import { isolateFromHost, registerEscapeLayer } from "./host-isolation.js";
 import type { TFunction } from "./i18n/index.js";
 import { Popup } from "./popup.js";
 import { NO_VIEWPORT_INSETS, type ViewportInsets } from "./popup-placement.js";
-import { preloadScreenshotEngines, resolveScreenshotEngines, takeScreenshot } from "./screenshot-engines.js";
+import {
+  disposeScreenshotEngines,
+  preloadScreenshotEngines,
+  resolveScreenshotEngines,
+  takeScreenshot,
+} from "./screenshot-engines.js";
 import { SYSTEM_FONT, type ThemeColors } from "./styles/theme.js";
 import { canHover, isCoarsePointer, prefersReducedMotion } from "./viewport.js";
 
@@ -942,5 +947,6 @@ export class Annotator {
     // screenshot it retains — hung forever.
     this.rejectPendingSubmission?.(new Error("Annotator destroyed during submission"));
     this.popup.destroy();
+    disposeScreenshotEngines(this.screenshotEngines);
   }
 }

@@ -140,7 +140,7 @@ export type ScreenshotEngineName = keyof ScreenshotEngineOptions;
 
 export interface ScreenshotEngineOptions {
     html2canvas: Html2CanvasEngineOptions;
-    tabcapture: Record<string, never>;
+    tabcapture: TabCaptureEngineOptions;
 }
 
 export interface ScreenshotRegion {
@@ -270,6 +270,10 @@ export interface SitepingStoreConfig extends SitepingBaseConfig {
 export type SitepingTheme = "auto" | "dark" | "light";
 
 export type SitepingUnsubscribe = () => void;
+
+export interface TabCaptureEngineOptions {
+    keepSharing?: boolean | undefined;
+}
 
 export type TranslationKey = keyof Translations;
 

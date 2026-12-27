@@ -186,6 +186,20 @@ export type SitepingHeadersOption =
   | Record<string, string>
   | (() => Record<string, string> | Promise<Record<string, string>>);
 
+/** Options of the `"tabcapture"` screenshot engine. */
+export interface TabCaptureEngineOptions {
+  /**
+   * Keep the tab shared after the first picture, so that the browser doesn't
+   * ask again for the next feedback on the page. Defaults to `false`: sharing
+   * stops after each picture.
+   *
+   * Sharing then ends when the visitor stops it in the browser, leaves or
+   * reloads the page, or the widget is destroyed. Until then the browser shows
+   * that the tab is shared, but the widget only takes a picture on Send.
+   */
+  keepSharing?: boolean | undefined;
+}
+
 /** Options of the `"html2canvas"` screenshot engine. */
 export interface Html2CanvasEngineOptions {
   /** JPEG quality 0..1 (default 0.85). */
@@ -201,10 +215,11 @@ export interface Html2CanvasEngineOptions {
 export interface ScreenshotEngineOptions {
   /**
    * The area around the annotation as the visitor sees it. The browser asks
-   * them, on each feedback, to share the tab. Chrome, Edge and Opera on a
-   * computer only: elsewhere the next engine is used, without a prompt. No options.
+   * them to share the tab, on each feedback unless `keepSharing` is on. Chrome,
+   * Edge and Opera on a computer only: elsewhere the next engine is used,
+   * without a prompt.
    */
-  tabcapture: Record<string, never>;
+  tabcapture: TabCaptureEngineOptions;
   /**
    * The area around the annotation, rebuilt from the DOM by html2canvas-pro. No
    * prompt, in every browser, but some content can't be redrawn.

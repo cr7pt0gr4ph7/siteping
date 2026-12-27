@@ -28,7 +28,7 @@ initSiteping({
 
 | Engine | The image | The client sees | Works in |
 |---|---|---|---|
-| `"tabcapture"` | the area around the annotation, exactly as displayed | the browser's own prompt to share the tab, on each feedback | Chrome, Edge and Opera on a computer, on HTTPS or `localhost` |
+| `"tabcapture"` | the area around the annotation, exactly as displayed | the browser's own prompt to share the tab, on each feedback or [only once](#asking-only-once) | Chrome, Edge and Opera on a computer, on HTTPS or `localhost` |
 | `"html2canvas"` | the area around the annotation, rebuilt from the DOM ([limits](/docs/known-limitations#screenshots)) | nothing | every browser |
 
 The default is `{ engine: "html2canvas" }`. `screenshotEngine` does nothing without `enableScreenshot: true`. An unknown engine is skipped with a console warning.
@@ -43,10 +43,22 @@ The next engine is tried when one isn't available, fails, gives nothing, or is *
 
 | Engine | Option | Default | |
 |---|---|---|---|
+| `"tabcapture"` | `keepSharing` | `false` | Keep the tab shared for the next feedback, see [Asking only once](#asking-only-once) |
 | `"html2canvas"` | `quality` | `0.85` | JPEG quality, from 0 to 1 |
 | `"html2canvas"` | `maxWidth` | `1200` | A wider image is scaled down to this many pixels |
 
-`"tabcapture"` has no options.
+### Asking only once
+
+By default, `tabcapture` asks the client to share the tab on each feedback. With `keepSharing`, they are asked on the first one only, and the next images come from the tab they already share:
+
+```ts
+screenshotEngine: { engine: "tabcapture", options: { keepSharing: true } },
+```
+
+- Sharing lasts until the client stops it in the browser, leaves or reloads the page, or the widget is destroyed. A navigation that doesn't reload the page, as in a single-page app, keeps it.
+- In the meantime, the browser shows that the tab is shared. The widget still takes a picture only when they hit Send.
+- They are asked again after they stop sharing, after they refuse, and after a capture that gave no image.
+- If they picked another tab, the next images show that tab too, until they stop sharing.
 
 ### Your own engine
 
@@ -97,7 +109,7 @@ With `html2canvas`:
 With `tabcapture`:
 
 - The same area as with `html2canvas`, at the resolution of the screen, scaled down only when the image would exceed the 1.5 MB cap. What lies outside the window is missing from the image, and there is no image when the annotation itself was scrolled out of it.
-- The widget hides itself for the moment the picture is taken, and stops sharing right after.
+- The widget hides itself for the moment the picture is taken, and stops sharing right after, unless [`keepSharing`](#asking-only-once) is on.
 - The browser suggests the current tab, but the client may pick another tab, a window or a whole screen. Another tab gives the same area of that tab. A window or a screen gives no image, since the annotation's place in it is unknown: the next engine is tried.
 - Browsers that don't offer the current tab, such as Firefox and Safari, show no prompt and go straight to the next engine. List `html2canvas` after `tabcapture` to have an image there.
 
