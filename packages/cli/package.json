@@ -43,7 +43,9 @@
     "node": ">=22"
   },
   "devDependencies": {
+    "@siteping/adapter-memory": "workspace:*",
     "@siteping/core": "workspace:*",
+    "@siteping/server": "workspace:*",
     "commander": "^15.0.0",
     "@clack/prompts": "^1.8.1",
     "@mrleebo/prisma-ast": "^0.16.0"
