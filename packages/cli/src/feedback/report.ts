@@ -2,6 +2,7 @@ import type { FeedbackResponse, FeedbackStatus, FeedbackType } from "@siteping/c
 import { awaitsReply, countUrls, isClosed } from "./filters.js";
 import { day, errorsOf, excerpt, STATUS_LABELS } from "./format.js";
 import { codeSpan, escapeMarkdown, oneLine, quote } from "./markdown.js";
+import { CliError } from "./source.js";
 
 // Most pressing first: the order of the counts and, within a page, of the feedback.
 const TYPES: FeedbackType[] = ["bug", "change", "question", "other"];
@@ -53,11 +54,28 @@ function detail(feedback: FeedbackResponse): string {
   return lines.join("\n").trimEnd();
 }
 
+/** In full, page by page. */
+function byPage(feedbacks: FeedbackResponse[]): string[] {
+  return countUrls(feedbacks).flatMap(({ url, count: onPage }) => {
+    const page = feedbacks.filter((feedback) => feedback.url === url);
+    page.sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type));
+    return [`### ${codeSpan(url)}: ${count(onPage)}`, ...page.map(detail)];
+  });
+}
+
+/** Those of `feedbacks` with one of `ids`, none of which may be missing. */
+export function pick(feedbacks: FeedbackResponse[], ids: readonly string[]): FeedbackResponse[] {
+  const missing = ids.filter((id) => !feedbacks.some((feedback) => feedback.id === id));
+  if (missing.length > 0) throw new CliError(`Not found, or left out by the filters: ${missing.join(", ")}`);
+  return feedbacks.filter(({ id }) => ids.includes(id));
+}
+
 /**
  * A Markdown document on `feedbacks`, newest first: the counts, what is still
- * open in full, page by page, and what is closed in a line each. Emails stay out.
+ * open in full, page by page, and what is closed in a line each, or also in
+ * full when `closedInFull`. Emails stay out.
  */
-export function formatReport(feedbacks: FeedbackResponse[], label: string): string {
+export function formatReport(feedbacks: FeedbackResponse[], label: string, closedInFull = false): string {
   const active = feedbacks.filter((feedback) => !isClosed(feedback));
   const closed = feedbacks.filter(isClosed);
   const waiting = active.filter(awaitsReply).length;
@@ -76,15 +94,9 @@ export function formatReport(feedbacks: FeedbackResponse[], label: string): stri
   if (waiting > 0) overview.push(`- **Awaiting a reply**: ${waiting}`);
 
   const blocks = ["# Feedback report", overview.join("\n")];
-  if (active.length > 0) {
-    blocks.push("## To handle");
-    for (const { url, count: onPage } of countUrls(active)) {
-      const page = active.filter((feedback) => feedback.url === url);
-      page.sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type));
-      blocks.push(`### ${codeSpan(url)}: ${count(onPage)}`, ...page.map(detail));
-    }
-  }
-  if (closed.length > 0) {
+  if (active.length > 0) blocks.push("## To handle", ...byPage(active));
+  if (closed.length > 0 && closedInFull) blocks.push("## Closed", ...byPage(closed));
+  else if (closed.length > 0) {
     const lines = closed.map(({ id, status, url, message }) => {
       return `- ${STATUS_LABELS[status]} · ${codeSpan(url)} · ${escapeMarkdown(excerpt(message))} · ${codeSpan(id)}`;
     });

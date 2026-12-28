@@ -286,6 +286,21 @@ describe("siteping report", () => {
     expect((await siteping("report", "--status", "open", "--type", "question")).stdout).toContain("1 feedback in");
   });
 
+  it("reports the feedback named, in full even when closed", async () => {
+    save(
+      feedback({ id: "a" }),
+      feedback({ id: "b", status: "resolved", comments: [comment({ body: "Done in nav" })] }),
+    );
+    const { stdout } = await siteping("report", "b");
+    expect(stdout).toContain("1 feedback in");
+    expect(stdout).toContain("## Closed\n\n### `/`: 1 feedback\n\n- **Bug** · resolved");
+    expect(stdout).toContain("    > Done in nav");
+    expect(await siteping("report", "b", "c", "--status", "open")).toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining("Not found, or left out by the filters: b, c"),
+    });
+  });
+
   it("reports an empty file, and refuses JSON", async () => {
     save();
     expect((await siteping("report")).stdout).toBe(`# Feedback report\n\n- **Total**: 0 feedbacks in \`${path}\`\n`);

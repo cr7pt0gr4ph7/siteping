@@ -114,6 +114,7 @@ describe("the MCP server", () => {
     expect(report).toContain("- **Status**: 2 open, 1 resolved");
     expect(report).toContain("    > Hi");
     expect(report).not.toMatch(/alice@|base64/);
+    expect((await call("feedback_report", { ids: ["f1"] })).text).toContain("1 feedback in");
     expect((await call("show_screenshot", { id: "f1" })).content).toEqual({
       type: "image",
       data: "AAAA",

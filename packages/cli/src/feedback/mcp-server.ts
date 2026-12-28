@@ -11,7 +11,7 @@ import * as z from "zod";
 import { toPrintable } from "../utils/printable.js";
 import { commentInput } from "./comment-input.js";
 import { awaitsReply, countUrls, matchesText, SORT_KEYS, sortFeedbacks } from "./filters.js";
-import { formatReport } from "./report.js";
+import { formatReport, pick } from "./report.js";
 import { inlineScreenshot } from "./screenshot.js";
 import {
   changeStatus,
@@ -143,13 +143,22 @@ export function createMcpServer({ source, version, readOnly, author }: McpServer
     {
       description:
         "Read many feedbacks at once, as Markdown: counts by status and type, then open ones in full with their " +
-        "replies, by page, then closed ones in a line each. To summarize or triage. Narrow it by URL when it is long.",
-      inputSchema: z.object({ ...filters, status: filters.status.default("all") }),
+        "replies, by page, then closed ones in a line each. To summarize or triage. Narrow it by URL when it is long, " +
+        "or pass `ids` to read those in full, closed or not.",
+      inputSchema: z.object({
+        ...filters,
+        status: filters.status.default("all"),
+        ids: z.array(id).min(1).optional(),
+      }),
       annotations: { readOnlyHint: true },
     },
-    async (query) => ({
-      content: [{ type: "text", text: toPrintable(formatReport(await select(query), source.label)) }],
-    }),
+    async ({ ids, ...query }) => {
+      const feedbacks = await select(query);
+      const report = ids
+        ? formatReport(pick(feedbacks, ids), source.label, true)
+        : formatReport(feedbacks, source.label);
+      return { content: [{ type: "text", text: toPrintable(report) }] };
+    },
   );
 
   server.registerTool(

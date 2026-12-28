@@ -153,6 +153,8 @@ npx @siteping/cli report > feedback.md
 npx @siteping/cli report --status open --url /pricing
 ```
 
+With ids, `report <feedback-id...>` prints those in full, closed or not.
+
 ### Annotate
 
 `annotate` opens a page in the Playwright your project has installed, and pins a feedback to the element `--target` selects, which must match exactly one. Run it from the package that depends on `@siteping/widget`.
