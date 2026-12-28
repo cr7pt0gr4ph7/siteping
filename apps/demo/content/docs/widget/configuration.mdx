@@ -69,6 +69,14 @@ function mountFeedback(config: SitepingHttpConfig) { /* endpoint guaranteed */ }
 
 For a client who reviews while your team triages. On top of it, the widget hides what the server says this visitor may not do — its [`permissions`](/docs/server#what-each-requester-may-do) — so a public widget in front of an `apiKey` offers no button that would answer `401`, even without `readOnly`. Either way it only hides: the server decides what it accepts.
 
+## Automation
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `automation` | `boolean` | `false` | Expose [`annotate()`](/docs/widget#recording-from-a-script), `focusFeedback()` and `refresh()` as `window.__siteping`, until the widget is destroyed |
+
+It lets a script run in the page, by an end-to-end test or a [coding agent](/docs/agent-skills), record feedback whatever bundler hides the instance. Turn it on in development and staging only: any script on the page, third-party ones included, can then submit feedback under the visitor's saved identity.
+
 ## Page scoping
 
 | Option | Type | Default | What it does |

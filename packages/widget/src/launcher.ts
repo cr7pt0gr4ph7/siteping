@@ -2,17 +2,22 @@ import {
   canonicalizeLocale,
   type DiagnosticsSnapshot,
   type FeedbackPayload,
+  type FeedbackResponse,
   IDENTITY_FIELD_MAX_LENGTH,
   isClosedStatus,
   isValidEmail,
   type PageScope,
+  type SitepingAnnotateOptions,
+  type SitepingAutomation,
   type SitepingConfig,
   type SitepingIdentity,
   type SitepingInstance,
   type SitepingPublicEventListener,
   type SitepingPublicEvents,
+  SitepingValidationError,
 } from "@siteping/core";
-import { Annotator } from "./annotator.js";
+import { draftAnnotation } from "./annotate.js";
+import { type AnnotationComplete, Annotator } from "./annotator.js";
 import { ApiClient, flushRetryQueue, queueOutcome, type WidgetClient } from "./api-client.js";
 import { DEFAULT_MIN_VIEWPORT_WIDTH, PAGE_SIZE, Z_INDEX_MAX } from "./constants.js";
 import { ConsoleBuffer } from "./diagnostics/console-buffer.js";
@@ -76,6 +81,13 @@ function normaliseDiagnosticsOptions(value: SitepingConfig["captureDiagnostics"]
   };
 }
 
+/** Where `config.automation` exposes the {@link SitepingAutomation} handle. */
+const AUTOMATION_GLOBAL = "__siteping";
+
+function notRunning(): Error {
+  return new SitepingValidationError("[siteping] annotate(): the widget is not running (skipped or destroyed)");
+}
+
 /** Build a no-op SitepingInstance for when the widget is skipped */
 function skippedInstance(): SitepingInstance {
   const noop = () => {};
@@ -85,6 +97,7 @@ function skippedInstance(): SitepingInstance {
     close: noop,
     refresh: () => Promise.resolve(),
     focusFeedback: () => false,
+    annotate: () => Promise.reject(notRunning()),
     on: () => noop,
     off: noop,
   };
@@ -582,24 +595,89 @@ export function launch(config: SitepingConfig): SitepingInstance {
     });
   }
 
+  /**
+   * Send one feedback and show it: pin, toast, open panel. Rejects with the
+   * failed call's error, which the caller reports. `scope` is the page the
+   * annotation was made on: the route may change while the request runs.
+   */
+  async function submit(
+    draft: AnnotationComplete,
+    identity: SitepingIdentity,
+    scope: PageScope,
+    queue: boolean,
+  ): Promise<FeedbackResponse> {
+    // Snapshot the buffers right before submit so the captured slice
+    // matches the moment the user clicked "send", not some earlier point.
+    let diagnostics: DiagnosticsSnapshot | null = null;
+    if (consoleBuffer || networkBuffer) {
+      diagnostics = {
+        console: consoleBuffer?.getEntries() ?? [],
+        network: networkBuffer?.getEntries() ?? [],
+      };
+    }
+
+    const payload: FeedbackPayload = {
+      projectName: config.projectName,
+      type: draft.type,
+      message: draft.message,
+      url: scope.url,
+      urlPattern: scope.urlPattern,
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      userAgent: navigator.userAgent,
+      authorName: identity.name,
+      authorEmail: identity.email,
+      annotations: [draft.annotation],
+      clientId: draft.clientId,
+      screenshotDataUrl: draft.screenshotDataUrl ?? null,
+      screenshotRegion: draft.screenshotRegion ?? null,
+      diagnostics,
+    };
+
+    const response = await client.sendFeedback(payload, { queue });
+    bus.emit("feedback:sent", response);
+    if (pageMarkers([response], scope, markerFilter).length > 0) {
+      markers.addFeedback(response, markers.count + 1);
+    }
+    notify(t("feedback.sent.confirmation"), false);
+    // Only refresh the panel if it has been loaded — `refresh()` is a
+    // no-op when the panel is closed, so skipping the dynamic import here
+    // avoids loading 14 KB of code that would otherwise do nothing.
+    if (panelInstance) await panelInstance.refresh();
+    return response;
+  }
+
+  /** Tell the host and the visitor that a send failed; `queued`: saved for the next page load. */
+  function reportFailure(error: unknown, queued: boolean | undefined): void {
+    bus.emit("feedback:error", error instanceof Error ? error : new Error(String(error)));
+    notify(t(queued ? "feedback.queued" : "feedback.error.message"), !queued);
+  }
+
+  // One submission at a time, the popup's and `annotate()`'s alike: the
+  // annotator settles its popup on the bus-wide outcome events, so another
+  // submission's outcome would close (or fail) it.
+  let submission: Promise<unknown> | null = null;
+  function exclusive<Result>(run: () => Promise<Result>): Promise<Result> {
+    const current = run().finally(() => {
+      submission = null;
+    });
+    submission = current;
+    return current;
+  }
+
   // Handle annotation completion via event bus (not DOM events).
-  // Concurrency guard: a second `annotation:complete` while one is still in
-  // flight must not start a duplicate submission. The Annotator already
-  // serializes its own submissions (no second annotation can be drawn while
-  // the popup is open), so this is defence-in-depth — but it must not *silently*
-  // drop the event: a dropped event would leave any waiting `runSubmission`
-  // listener hung forever. We emit `submission:cancelled` so the waiter
-  // unblocks as a benign abort (the popup restores, `onError` is not called).
-  let submitting = false;
-  const unsubAnnotation = bus.on("annotation:complete", async (data) => {
-    if (submitting) {
+  // Concurrency guard: a second `annotation:complete` while another submission
+  // is in flight must not start one. The Annotator serializes its own (no
+  // second annotation can be drawn while the popup is open), so the other one
+  // is an `annotate()` call — but it must not *silently* drop the event: a
+  // dropped event would leave any waiting `runSubmission` listener hung
+  // forever. We emit `submission:cancelled` so the waiter unblocks as a benign
+  // abort (the popup restores, `onError` is not called).
+  const unsubAnnotation = bus.on("annotation:complete", (data) => {
+    if (submission) {
       bus.emit("submission:cancelled");
       return;
     }
-    submitting = true;
-    try {
-      const { annotation, type, message, clientId, screenshotDataUrl, screenshotRegion } = data;
-
+    void exclusive(async () => {
       const identity = await resolveIdentity(true);
       if (!identity) {
         // User cancelled the identity prompt. Emit `submission:cancelled`
@@ -618,48 +696,8 @@ export function launch(config: SitepingConfig): SitepingInstance {
       // so token/key/secret query params can't leak by construction). Hosts
       // that need origin or query in the identifier override `getPageScope`.
       const scope = getScope();
-
-      // Snapshot the buffers right before submit so the captured slice
-      // matches the moment the user clicked "send", not some earlier point.
-      let diagnostics: DiagnosticsSnapshot | null = null;
-      if (consoleBuffer || networkBuffer) {
-        diagnostics = {
-          console: consoleBuffer?.getEntries() ?? [],
-          network: networkBuffer?.getEntries() ?? [],
-        };
-      }
-
-      const payload: FeedbackPayload = {
-        projectName: config.projectName,
-        type,
-        message,
-        url: scope.url,
-        urlPattern: scope.urlPattern,
-        viewport: `${window.innerWidth}x${window.innerHeight}`,
-        userAgent: navigator.userAgent,
-        authorName: identity.name,
-        authorEmail: identity.email,
-        annotations: [annotation],
-        clientId,
-        screenshotDataUrl: screenshotDataUrl ?? null,
-        screenshotRegion: screenshotRegion ?? null,
-        diagnostics,
-      };
-
       try {
-        const response = await client.sendFeedback(payload);
-        bus.emit("feedback:sent", response);
-        // Compare against the scope captured before submit (route may have
-        // changed during the network round-trip — re-reading scope here
-        // would race with SPA navigation).
-        if (pageMarkers([response], scope, markerFilter).length > 0) {
-          markers.addFeedback(response, markers.count + 1);
-        }
-        notify(t("feedback.sent.confirmation"), false);
-        // Only refresh the panel if it has been loaded — `refresh()` is a
-        // no-op when the panel is closed, so skipping the dynamic import here
-        // avoids loading 14 KB of code that would otherwise do nothing.
-        if (panelInstance) await panelInstance.refresh();
+        await submit(data, identity, scope, true);
       } catch (error) {
         // Saved for the next page load: the popup closes as on success (the
         // queued event first, so the annotator settles before the error),
@@ -667,13 +705,30 @@ export function launch(config: SitepingConfig): SitepingInstance {
         // or not even saved — the form stays for a retry.
         const queued = queueOutcome(error);
         if (queued) bus.emit("feedback:queued");
-        bus.emit("feedback:error", error instanceof Error ? error : new Error(String(error)));
-        notify(t(queued ? "feedback.queued" : "feedback.error.message"), !queued);
+        reportFailure(error, queued);
       }
-    } finally {
-      submitting = false;
-    }
+    });
   });
+
+  /** `SitepingInstance.annotate`: same submission as the popup's, without any UI to fill in. */
+  async function annotate(options: SitepingAnnotateOptions): Promise<FeedbackResponse> {
+    const scope = getScope();
+    const draft = await draftAnnotation(options, {
+      identity: config.identity ?? getIdentity(),
+      screenshot: config.enableScreenshot ?? false,
+    });
+    while (submission) await submission.catch(() => {});
+    // Torn down during the capture or the wait.
+    if (destroyed) throw notRunning();
+    return exclusive(async () => {
+      try {
+        return await submit(draft.feedback, draft.identity, scope, false);
+      } catch (error) {
+        reportFailure(error, false);
+        throw error;
+      }
+    });
+  }
 
   // Load markers immediately on page load. We always pass the current page URL
   // when scopeAnnotationsByUrl is enabled so the server narrows results to the
@@ -871,6 +926,9 @@ export function launch(config: SitepingConfig): SitepingInstance {
         document.removeEventListener("contextmenu", onContextMenu);
       }
       destroyed = true;
+      if (automation && Reflect.get(window, AUTOMATION_GLOBAL) === automation) {
+        Reflect.deleteProperty(window, AUTOMATION_GLOBAL);
+      }
       pendingOpen = false;
       teardownNavigation?.();
       stopFollowingScheme?.();
@@ -918,9 +976,16 @@ export function launch(config: SitepingConfig): SitepingInstance {
       // gesture instead.
       return markers.focusFeedback(feedbackId);
     },
+    annotate,
     // Public API must never reject onto the host — swallow the promise.
     refresh: () => doRefresh().catch(() => {}),
   };
+
+  // Belongs to the widget, not to a handle: it holds no reference on it.
+  const automation: SitepingAutomation | null = config.automation
+    ? { annotate, focusFeedback: self.focusFeedback, refresh: self.refresh }
+    : null;
+  if (automation) Reflect.set(window, AUTOMATION_GLOBAL, automation);
 
   // Reference counting (#366): every launch() returns its own handle over the
   // one widget (two `useSiteping` consumers, a layout and a page), and the
@@ -950,6 +1015,7 @@ export function launch(config: SitepingConfig): SitepingInstance {
       },
       refresh: () => (live ? self.refresh() : Promise.resolve()),
       focusFeedback: (feedbackId: string) => live && self.focusFeedback(feedbackId),
+      annotate: (options: SitepingAnnotateOptions) => (live ? self.annotate(options) : Promise.reject(notRunning())),
       // Once released, the handle's bus no longer receives events.
       on: <K extends keyof SitepingPublicEvents>(event: K, listener: SitepingPublicEventListener<K>) =>
         publicBus.on(event, listener),

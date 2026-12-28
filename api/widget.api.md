@@ -113,6 +113,17 @@ export interface ScreenshotRegion {
     yPct: number;
 }
 
+export interface SitepingAnnotateOptions {
+    identity?: SitepingIdentity | undefined;
+    message: string;
+    region?: RectData | undefined;
+    screenshot?: boolean | undefined;
+    target: Element | string;
+    type?: FeedbackType | undefined;
+}
+
+export type SitepingAutomation = Pick<SitepingInstance, "annotate" | "focusFeedback" | "refresh">;
+
 export type SitepingClientError = SitepingAuthError | SitepingError<"SERVER" | "TIMEOUT"> | SitepingNetworkError | SitepingValidationError;
 
 export type SitepingConfig = SitepingHttpConfig | SitepingStoreConfig;
@@ -138,6 +149,7 @@ export interface SitepingIdentity {
 }
 
 export interface SitepingInstance {
+    annotate: (options: SitepingAnnotateOptions) => Promise<FeedbackResponse>;
     close: () => void;
     destroy: () => void;
     focusFeedback: (feedbackId: string) => boolean;
@@ -607,6 +619,7 @@ class SitepingAuthError extends SitepingError<"AUTH"> {
 
 interface SitepingBaseConfig {
     accentColor?: string | undefined;
+    automation?: boolean | undefined;
     captureDiagnostics?: DiagnosticsCaptureOptions | boolean | undefined;
     debug?: boolean | undefined;
     deepLink?: SitepingDeepLinkOptions | boolean | undefined;

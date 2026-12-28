@@ -18,6 +18,8 @@ export type {
   PageScope,
   RectData,
   ScreenshotRegion,
+  SitepingAnnotateOptions,
+  SitepingAutomation,
   SitepingClientError,
   SitepingConfig,
   SitepingDeepLinkOptions,

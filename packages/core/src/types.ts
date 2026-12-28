@@ -423,6 +423,14 @@ export interface SitepingBaseConfig {
    * what it accepts. Read once when the panel loads.
    */
   readOnly?: boolean | undefined;
+  /**
+   * Expose {@link SitepingAutomation} as `window.__siteping`, so a script run
+   * in the page (a coding agent driving the browser, an end-to-end test) can
+   * record feedback without the UI, whatever bundler hides the instance.
+   * Defaults to `false`: any script on the page could then submit under the
+   * visitor's saved identity. Removed when the widget is destroyed.
+   */
+  automation?: boolean | undefined;
 
   // Events
   /** Called when the feedback panel is opened. */
@@ -551,11 +559,49 @@ export interface SitepingInstance {
    * URL query parameter.
    */
   focusFeedback: (feedbackId: string) => boolean;
+  /**
+   * Record a feedback pinned to an element, without any UI: the element is
+   * measured and anchored as if the visitor had picked it, then submitted
+   * like any other feedback (`feedback:sent`, pin and panel included).
+   *
+   * Unlike `refresh()`, it rejects when nothing was recorded: with a
+   * `SitepingClientError` for a failed call or invalid options (code
+   * `"VALIDATION"`), or with the store's own error in `store` mode. A failed
+   * call is never queued for the next page load, so calling again is the only
+   * retry; after a `"NETWORK"` or `"TIMEOUT"` error, check first that the
+   * feedback didn't land.
+   */
+  annotate: (options: SitepingAnnotateOptions) => Promise<FeedbackResponse>;
   /** Subscribe to a public widget event */
   on: <K extends keyof SitepingPublicEvents>(event: K, listener: SitepingPublicEventListener<K>) => SitepingUnsubscribe;
   /** Unsubscribe from a public widget event */
   off: <K extends keyof SitepingPublicEvents>(event: K, listener: SitepingPublicEventListener<K>) => void;
 }
+
+/** What `SitepingInstance.annotate` records. */
+export interface SitepingAnnotateOptions {
+  /** The element to pin, or a CSS selector that matches exactly one. It must be rendered. */
+  target: Element | string;
+  /** The comment, 5000 characters at most in HTTP mode. */
+  message: string;
+  /** Defaults to `"other"`. */
+  type?: FeedbackType | undefined;
+  /**
+   * The part of the target to outline, as fractions of its box (`0` to `1`).
+   * Defaults to the whole element.
+   */
+  region?: RectData | undefined;
+  /**
+   * The author. Defaults to `config.identity`, then to the identity saved in
+   * this browser; without any, the call rejects (it never opens the modal).
+   */
+  identity?: SitepingIdentity | undefined;
+  /** Attach a screenshot. Defaults to `config.enableScreenshot`. */
+  screenshot?: boolean | undefined;
+}
+
+/** What `config.automation` exposes as `window.__siteping`. */
+export type SitepingAutomation = Pick<SitepingInstance, "annotate" | "focusFeedback" | "refresh">;
 
 /** Listener signature for a single `SitepingPublicEvents` key. */
 export type SitepingPublicEventListener<K extends keyof SitepingPublicEvents> = (

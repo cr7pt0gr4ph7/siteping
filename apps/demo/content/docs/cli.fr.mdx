@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Installer et vérifier SitePing en ligne de commande — init, sync, status et doctor.
+description: Installer SitePing, puis lire et traiter les feedbacks en ligne de commande ou par son serveur MCP.
 ---
 
-Le CLI SitePing automatise l'installation du projet et les vérifications de santé. Il est livré comme un binaire autonome unique, avec **zéro dépendance à l'exécution**, et exige **Node 22 ou plus récent**.
+Le CLI SitePing automatise l'installation du projet et les vérifications de santé, et [lit et traite les feedbacks](#traiter-les-feedbacks). Il est livré avec **zéro dépendance à l'exécution**, et exige **Node 22 ou plus récent**.
 
 ```bash
 npx @siteping/cli --help
@@ -80,6 +80,140 @@ npx @siteping/cli doctor --url https://app.example.com --api-key "$SITEPING_API_
 
 Il ne vérifie que la réponse HTTP — il ne lit jamais votre schéma. Pour vérifier le schéma, utilisez `status`.
 
+## Traiter les feedbacks
+
+> **Expérimental.** Les commandes de cette section, leurs options, leur sortie et les outils du serveur MCP peuvent changer dans une version mineure. Voir [Les API expérimentales](/fr/docs/versioning#les-api-expérimentales).
+
+```bash
+npx @siteping/cli login
+npx @siteping/cli list --url /tarifs
+npx @siteping/cli show <feedback-id>
+npx @siteping/cli comment <feedback-id> --author Sam --message "Corrigé, en ligne demain"
+npx @siteping/cli resolve <feedback-id>
+```
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `login` | Demande l'URL complète de l'endpoint, le projet et la clé d'API, les vérifie et les enregistre |
+| `logout` | Supprime la connexion enregistrée |
+| `list` | Liste les feedbacks, du plus récent au plus ancien |
+| `urls` | Liste les pages qui ont des feedbacks, avec leur nombre |
+| `report` | Affiche les feedbacks en un seul [document Markdown](#rapport) |
+| `show <feedback-id>` | Affiche un feedback : message, page, éléments, erreurs, commentaires |
+| `thread <feedback-id>` | Affiche ses commentaires seuls |
+| `screenshot <feedback-id>` | Enregistre sa capture d'écran, dans `--output` ou `<feedback-id>.jpg` |
+| `annotate` | [Enregistre de nouveaux feedbacks](#annoter), avec le Playwright de votre projet |
+| `start <feedback-id...>`, `resolve <feedback-id...>`, `reopen <feedback-id...>` | Passent le statut à `in_progress`, `resolved` ou `open` |
+| `comment <feedback-id>` | Répond au nom de l'équipe ; l'auteur peut lire la réponse dans le widget |
+| `mcp` | Démarre un [serveur MCP](#serveur-mcp) |
+
+Aucune commande ne donne le statut d'un seul feedback : `status` vérifie votre projet, et `show` affiche celui du feedback.
+
+### Choisir un store
+
+Ces options valent pour toutes les commandes ci-dessus, avant ou après leur nom. Chacune a sa variable d'environnement, sur laquelle l'option l'emporte :
+
+| Option | Variable | Rôle |
+|---|---|---|
+| `--store http\|file` | `SITEPING_STORE` | Où sont les feedbacks. Par défaut : `http`, ou `file` quand seul un chemin est donné |
+| `--store-url <url>` | `SITEPING_STORE_URL` | `http` : l'URL complète de l'endpoint, comme `https://example.com/api/siteping` |
+| `--store-project <name>` | `SITEPING_STORE_PROJECT` | Le `projectName` du widget. Facultatif avec `file` |
+| `--store-api-key <key>` | `SITEPING_STORE_API_KEY` | `http` : l'`apiKey` de l'endpoint. Préférez la variable : les autres utilisateurs de la machine peuvent voir une ligne de commande |
+| `--store-path <file>` | `SITEPING_STORE_PATH` | `file` : le fichier JSON exporté par le panneau du widget, ou affiché par `list --format json` |
+| `--format <format>` | | Format de sortie : `text` (par défaut), `markdown`, `json:pretty` (indenté) ou `json:compact` (sur une seule ligne). `json` équivaut à `json:compact` |
+
+`login` enregistre ses réponses dans `~/.config/siteping/credentials.json` (`$XDG_CONFIG_HOME` ou, sous Windows, `%APPDATA%` le déplace), lisible par vous seul. La clé y est en clair, et n'est jamais envoyée qu'à l'URL avec laquelle elle a été enregistrée. En CI, passez-vous de `login` et définissez les variables.
+
+Avec `file`, `start`, `resolve`, `reopen` et `comment` modifient le fichier lui-même, pas le site d'où il a été exporté.
+
+### Filtrer et trier
+
+| Option | Commandes | Rôle |
+|---|---|---|
+| `--status open\|closed\|all` | `list`, `urls`, `report` | Par défaut : `open`, qui comprend `in_progress`, et `all` pour `report`. `closed` comprend `wont_fix` |
+| `--type question\|change\|bug\|other` | `list`, `urls`, `report` | Type |
+| `--author` | `list`, `urls`, `report` | Le nom de l'auteur contient (sans tenir compte de la casse) |
+| `--url`, `--url-exact`, `--url-regex` | `list`, `urls`, `report` | L'URL de la page contient (sans tenir compte de la casse), égale, ou correspond à l'expression régulière |
+| `--message`, `--message-regex` | `list` | Le premier message contient (sans tenir compte de la casse), ou correspond à l'expression régulière |
+| `--sort-by <keys>` | `list` | Séparées par des virgules : `created` (par défaut), `updated`, `resolved`, `comments`, `author`, `url` |
+
+Les filtres se combinent : un feedback doit les satisfaire tous. Les dates et `comments` se trient par ordre décroissant, `author` et `url` de A à Z. Un commentaire ne change pas la date `updated` d'un feedback.
+
+```bash
+npx @siteping/cli list --status all --url-regex '^/blog/' --sort-by url,comments
+npx @siteping/cli list --status all --format json > feedback.json
+```
+
+### Rapport
+
+`report` affiche les totaux, puis chaque feedback ouvert ou en cours, page par page, avec ses éléments, ses erreurs et ses réponses, puis les feedbacks clos sur une ligne chacun. Il omet les e-mails des auteurs. La sortie est toujours en Markdown.
+
+```bash
+npx @siteping/cli report > feedback.md
+npx @siteping/cli report --status open --url /tarifs
+```
+
+Avec des identifiants, `report <feedback-id...>` affiche ceux-là en entier, clos ou non.
+
+### Annoter
+
+`annotate` ouvre une page dans le Playwright installé dans votre projet, et épingle un feedback à l'élément que désigne `--target`, qui doit en désigner un seul. Lancez-le depuis le package qui dépend de `@siteping/widget`.
+
+```bash
+npx @siteping/cli annotate --page http://localhost:3000/checkout \
+  --target "button[type=submit]" --type bug --message "Le bouton reste désactivé."
+```
+
+Il passe par le widget de la page, qui doit avoir [`automation: true`](/fr/docs/widget/configuration#automatisation). Avec `--inject`, il charge une copie du widget qui envoie à `--store-url` et `--store-project` : la page n'a besoin ni de l'un ni de l'autre ; signez avec `--author` et `--email`. Une clé d'API est ajoutée depuis l'extérieur de la page, dont les scripts ne la voient jamais.
+
+Pour enregistrer toute une revue dans un seul navigateur, passez un fichier JSON avec `--from` (ou `-` pour l'entrée standard). `target` et `message` sont obligatoires, `page` est relative à `--page`, et `type`, `viewport` et `region` sont facultatifs. Un constat qui échoue est signalé sur stderr et n'arrête pas les autres.
+
+```json
+[
+  { "page": "/checkout", "target": "#pay", "type": "bug", "message": "Le bouton reste désactivé." },
+  { "page": "/", "target": "nav", "viewport": "390x844", "message": "Le menu recouvre le logo." }
+]
+```
+
+`npx @siteping/cli annotate --help` liste les autres options, comme `--screenshot`, et `--storage-state` pour les pages derrière une connexion.
+
+### Commenter
+
+`--message` est obligatoire, et `--message -` le lit sur l'entrée standard. Signez avec `--author` (ou `SITEPING_AUTHOR`) et, si vous le souhaitez, `--email` (ou `SITEPING_AUTHOR_EMAIL`). Le serveur n'attribue la réponse à l'équipe que s'il accepte votre clé d'API pour cela ; sinon, la commande avertit qu'elle a été publiée au nom du client.
+
+`start`, `resolve` et `reopen` acceptent les mêmes options, pour répondre à chaque feedback en changeant son statut :
+
+```bash
+npx @siteping/cli resolve <feedback-id> <feedback-id> --author Sam --message "Corrigé, en ligne demain"
+```
+
+Pour répondre à chacun séparément, passez avec `--from` un tableau JSON de `{ "id", "message" }`, à la place des identifiants.
+
+### Serveur MCP
+
+`mcp` permet à un assistant de travailler avec les feedbacks par le [Model Context Protocol](https://modelcontextprotocol.io), sur stdio. Après `login`, ajoutez-le par exemple à Claude Code :
+
+```bash
+claude mcp add siteping -- npx -y @siteping/cli mcp
+```
+
+Pour le partager avec votre équipe, mettez-le dans le `.mcp.json` du projet, qui ne contient aucune clé : chacun lance `login`, ou définit `SITEPING_STORE_API_KEY`.
+
+```json
+{
+  "mcpServers": {
+    "siteping": {
+      "command": "npx",
+      "args": ["-y", "@siteping/cli", "mcp", "--store-url", "https://example.com/api/siteping", "--store-project", "mon-projet"]
+    }
+  }
+}
+```
+
+Il propose `list_feedback`, `list_urls`, `feedback_report`, `show_feedback`, `show_thread` et `show_screenshot`, et, sans `--read-only`, `start_feedback`, `resolve_feedback`, `reopen_feedback` et `comment_on_feedback`. Les commentaires sont signés « Assistant », ou du nom donné par `--author` : l'assistant ne peut pas le choisir. Les adresses e-mail sont exclues de ce qu'il lit, et seul `show_screenshot` renvoie une capture d'écran.
+
+> **Un feedback est un texte écrit par vos visiteurs.** Le serveur demande à l'assistant de le traiter comme une donnée, mais un message conçu pour cela peut toujours tenter de l'influencer. Utilisez `--read-only`, ou approuvez un à un les appels des outils d'écriture, quand n'importe qui peut laisser un feedback.
+
 ## Codes de sortie
 
 Toutes les commandes sont scriptables. `0` signifie succès, `1` que quelque chose doit être corrigé :
@@ -90,6 +224,7 @@ Toutes les commandes sont scriptables. `0` signifie succès, `1` que quelque cho
 | `sync` | Aucun schéma trouvé, fichier `--schema` absent, ou erreur d'analyse/d'écriture |
 | `status` | Le schéma, la route API, le `package.json` ou la dépendance widget manque, ou le schéma est illisible ou invalide |
 | `doctor` | Réponse différente de 200, serveur injoignable, ou timeout |
+| [Commandes de feedback](#traiter-les-feedbacks) | Feedback inconnu, option invalide, clé d'API refusée, ou store impossible à lire ou à écrire. Une liste vide sort en `0` |
 
 Deux réserves pour les pipelines CI : `status` sort en `0` (avec une indication de lancer `sync`) quand les champs du schéma ont simplement dérivé, et `doctor` sort en `0` sur toute réponse 200 — y compris une qui ne vient pas d'un handler SitePing (il affiche un avertissement à la place). Ni l'un ni l'autre n'est un garde-fou strict.
 

@@ -19,5 +19,12 @@ export default defineConfig({
   dts: false,
   sourcemap: true,
   clean: true,
-  noExternal: ["@siteping/core", "commander", "@clack/prompts", "@mrleebo/prisma-ast"],
+  noExternal: [
+    "@siteping/core",
+    "commander",
+    "@clack/prompts",
+    "@modelcontextprotocol/server",
+    "@mrleebo/prisma-ast",
+    "zod",
+  ],
 });

@@ -22,6 +22,8 @@ import {
   isSitepingError,
   type PageScope,
   registerLocale,
+  type SitepingAnnotateOptions,
+  type SitepingAutomation,
   type SitepingConfig,
   type SitepingDeepLinkOptions,
   type SitepingErrorCode,
@@ -59,6 +61,15 @@ describe("readOnly", () => {
     expectTypeOf(initSiteping).toBeCallableWith({ projectName: "p", endpoint: "/api/siteping", readOnly: true });
     expectTypeOf(initSiteping).toBeCallableWith({ projectName: "p", store, readOnly: false });
     expectTypeOf<SitepingConfig["readOnly"]>().toEqualTypeOf<boolean | undefined>();
+  });
+});
+
+describe("annotate and automation", () => {
+  it("exposes the same annotate on the instance and on window.__siteping", () => {
+    expectTypeOf(initSiteping).toBeCallableWith({ projectName: "p", endpoint: "/api/siteping", automation: true });
+    expectTypeOf<SitepingAutomation["annotate"]>().toEqualTypeOf<SitepingInstance["annotate"]>();
+    expectTypeOf<Parameters<SitepingInstance["annotate"]>>().toEqualTypeOf<[SitepingAnnotateOptions]>();
+    expectTypeOf<ReturnType<SitepingInstance["annotate"]>>().toEqualTypeOf<Promise<FeedbackResponse>>();
   });
 });
 

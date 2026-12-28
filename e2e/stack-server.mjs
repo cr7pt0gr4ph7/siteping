@@ -11,6 +11,7 @@
  *   /api/siteping-keyed → the same store behind `apiKey: "e2e-key"`, reads
  *                     and submissions left public: what a visitor and the
  *                     key holder are each allowed to do.
+ *   /api/siteping-private → the same store, nothing public.
  *   /               → a page running the widget in HTTP mode against it.
  *   /inbox          → `<SitepingInbox />` (dashboard) against the same API,
  *                     bundled with esbuild at startup.
@@ -61,6 +62,9 @@ const keyedHandler = createSitepingHandler({
   publicEndpoints: ["GET", "POST", "OPTIONS"],
 });
 
+// Nothing public: every request needs the key.
+const privateHandler = createSitepingHandler({ store, apiKey: "e2e-key", publicEndpoints: ["OPTIONS"] });
+
 const widgetDist = join(pkg("widget"), "dist");
 
 const inboxBundle = (
@@ -105,6 +109,8 @@ function widgetPage(params) {
     identity: { name: "E2E Tester", email: "e2e@example.com" },
     // Accessibility checks run in both themes (a11y.spec.ts).
     ...(params.get("theme") === "dark" ? { theme: "dark" } : {}),
+    // Page scripts and the record-annotation skill (skills.spec.ts).
+    ...(params.get("automation") === "1" ? { automation: true } : {}),
     ...(diag ? { captureDiagnostics: { maxConsoleEntries: diag, maxNetworkEntries: diag } } : {}),
   };
   return `<!DOCTYPE html>
@@ -127,7 +133,9 @@ function widgetPage(params) {
   <script>globalThis.process = { env: { NODE_ENV: "test" } };</script>
   <script type="module">
     import { initSiteping } from "/widget.js";
-    window.__siteping = initSiteping(${scriptSafeJson(config)});
+    const instance = initSiteping(${scriptSafeJson(config)});
+    // automation exposes its own window.__siteping.
+    window.__siteping ??= instance;
   </script>
 </body>
 </html>`;
@@ -168,6 +176,8 @@ const server = createServer(async (req, res) => {
   try {
     if (url.pathname === "/api/siteping") return await callHandler(handler, req, res, url);
     if (url.pathname === "/api/siteping-keyed") return await callHandler(keyedHandler, req, res, url);
+
+    if (url.pathname === "/api/siteping-private") return await callHandler(privateHandler, req, res, url);
 
     if (url.pathname === "/__e2e/webhook" && req.method === "POST") {
       webhookLog.push(JSON.parse((await readBody(req)).toString("utf-8")));

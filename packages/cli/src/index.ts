@@ -1,13 +1,21 @@
 import { Command } from "commander";
+import { addAnnotateCommand } from "./commands/annotate.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { initCommand } from "./commands/init.js";
+import { addLoginCommands } from "./commands/login.js";
+import { addMcpCommand } from "./commands/mcp.js";
+import { addReadCommands } from "./commands/read.js";
 import { statusCommand } from "./commands/status.js";
 import { syncCommand } from "./commands/sync.js";
+import { addWriteCommands } from "./commands/write.js";
+import { addGlobalOptions } from "./feedback/options.js";
 
 const program = new Command()
   .name("siteping")
-  .description("CLI to configure @siteping/* in your project")
+  .description("Set up Siteping in your project, and handle its feedback")
   .version("0.6.2"); // x-release-please-version
+
+program.commandsGroup("Setup:");
 
 program
   .command("init")
@@ -41,4 +49,19 @@ program
     "\n  Examples:\n    $ siteping doctor\n    $ siteping doctor --url https://staging.example.com --endpoint /api/feedback\n    $ siteping doctor --url https://app.example.com --api-key $SITEPING_API_KEY",
   );
 
-program.parse();
+addGlobalOptions(program);
+// Outside the 1.x promise, see "Experimental APIs" in the versioning docs.
+program.commandsGroup("Feedback (experimental, may change in a minor release):");
+addLoginCommands(program);
+addReadCommands(program);
+addWriteCommands(program);
+addAnnotateCommand(program);
+addMcpCommand(program);
+
+// `siteping list | head` closes the pipe early: that is no failure.
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code !== "EPIPE") throw error;
+  process.exit();
+});
+
+await program.parseAsync();

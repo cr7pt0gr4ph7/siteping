@@ -30,12 +30,13 @@
   - `@siteping/adapter-memory` — in-memory adapter (testing, demos, serverless)
   - `@siteping/adapter-localstorage` — client-side localStorage adapter (demos, prototyping)
   - `@siteping/adapter-kit` — published toolkit for third-party adapters: store contract, `createCollectionStore` engine, record builders, conformance suite (`/testing`, vitest optional peer)
-  - `@siteping/cli` — CLI tool for project setup (`npx @siteping/cli init/sync/status/doctor` — there is no bare `siteping` package on npm)
+  - `@siteping/cli` — CLI tool for project setup (`npx @siteping/cli init/sync/status/doctor` — there is no bare `siteping` package on npm), and for handling feedback (`login/logout/list/urls/report/show/thread/screenshot/annotate/start/resolve/reopen/comment`, `mcp` for an MCP server on stdio) over a `FeedbackSource` (`src/feedback/`: `http` endpoint or exported JSON `file`). Everything visitors or a server wrote goes through `toPrintable`/`escapeMarkdown` before it is printed; a saved API key is only sent to the URL it was saved with
 - Widget uses Shadow DOM (mode: closed), overlay lives outside Shadow DOM
 - DOM anchoring: @medv/finder CSS selector + XPath fallback + text snippet fallback
 - Annotations stored as % relative to anchor element bounding box
 - Core is an Internal Package (exports raw TS, no build step), bundled into consumers via `noExternal: ["@siteping/core"]` in tsup
 - Turborepo handles build orchestration, dependency ordering (`^build`), and local caching
+- **Agent skills** — the repo is also a Claude Code plugin (`.claude-plugin/`): `skills/*/SKILL.md` (instructions only: they call `@siteping/cli` or its MCP server), documented in `apps/demo/content/docs/agent-skills.mdx`. They drive `SitepingInstance.annotate()` (`window.__siteping` under `automation: true`) and the HTTP protocol: update them when either changes. Tested by `e2e/skills.test.mjs` (vitest) and `e2e/skills.spec.ts`; check the manifests with `claude plugin validate .`
 - **Docs site** — `apps/demo` (private, Next.js) serves siteping.dev: landing, `/demo`, and `/docs` (Fumadocs). Pages are MDX in `apps/demo/content/docs/`; EN at bare URLs, other locales prefixed (`/fr/docs/...`), `.fr.mdx` siblings + `meta.fr.json` for sidebar labels, `fallbackLanguage: "en"`. **Docs are written from the source code, never copied from a README** — package READMEs are thin npm cards pointing at the site. Sitemap, search index, and hreflang are all derived from the content tree. See CONTRIBUTING.md "Editing the Documentation".
 
 ## Code Style

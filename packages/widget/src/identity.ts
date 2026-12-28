@@ -9,7 +9,7 @@ const STORAGE_KEY = "siteping_identity";
  * by an older, laxer modal) is treated as absent so the modal asks again
  * instead of every submission failing with a 400.
  */
-function isIdentity(value: unknown): value is SitepingIdentity {
+export function isIdentity(value: unknown): value is SitepingIdentity {
   if (!hasOwn(value, "name") || !hasOwn(value, "email")) return false;
   const { name, email } = value;
   return (
