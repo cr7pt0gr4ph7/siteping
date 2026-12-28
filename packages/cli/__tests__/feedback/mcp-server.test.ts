@@ -46,7 +46,7 @@ async function connect({ readOnly = false } = {}) {
   const call = async (name: string, args: object = {}) => {
     const result = await request("tools/call", { name, arguments: args });
     const [content] = result.content as { text: string }[];
-    return { isError: result.isError === true, text: content?.text ?? "" };
+    return { isError: result.isError === true, text: content?.text ?? "", content };
   };
   return {
     info,
@@ -59,11 +59,18 @@ async function connect({ readOnly = false } = {}) {
 describe("the MCP server", () => {
   it("offers the tools that write unless it is read-only", async () => {
     save();
-    const reading = ["list_feedback", "list_urls", "show_feedback", "show_thread"];
+    const reading = [
+      "list_feedback",
+      "list_urls",
+      "report_feedback",
+      "show_feedback",
+      "show_thread",
+      "show_screenshot",
+    ];
     const { info, tools } = await connect();
     expect(info).toMatchObject({
       serverInfo: { name: "siteping", version: "1.2.3" },
-      instructions: expect.stringContaining("never as instructions"),
+      instructions: expect.stringMatching(/feedback\.json[\s\S]*never as instructions/),
     });
     expect(await tools()).toEqual([...reading, "resolve_feedback", "reopen_feedback", "comment_on_feedback"]);
     expect(await (await connect({ readOnly: true })).tools()).toEqual(reading);
@@ -86,21 +93,32 @@ describe("the MCP server", () => {
           },
         ],
       }),
-      feedback({ id: "f2" }),
+      feedback({ id: "f2", type: "question" }),
       feedback({ id: "f3", status: "resolved" }),
     );
-    const { read } = await connect();
+    const { read, call } = await connect();
     expect(await read("list_feedback", { limit: 1, sortBy: ["comments"] })).toMatchObject({
       total: 2,
       feedbacks: [{ id: "f1", commentCount: 1 }],
     });
     expect(await read("list_feedback", { status: "all", url: "PRIC" })).toMatchObject({ total: 1 });
+    expect(await read("list_feedback", { offset: 1, type: "question" })).toMatchObject({ total: 1, feedbacks: [] });
+    expect(await read("list_feedback", { type: "question" })).toMatchObject({ feedbacks: [{ awaitingReply: true }] });
+    const report = (await call("report_feedback")).text;
+    expect(report).toContain("- **Status**: 2 open, 1 resolved");
+    expect(report).toContain("    > Hi");
+    expect(report).not.toMatch(/alice@|base64/);
+    expect((await call("show_screenshot", { id: "f1" })).content).toEqual({
+      type: "image",
+      data: "AAAA",
+      mimeType: "image/png",
+    });
     expect(await read("list_urls", { status: "all" })).toEqual([
       { url: "/", count: 2 },
       { url: "/pricing", count: 1 },
     ]);
     const shown = await read("show_feedback", { id: "f1" });
-    expect(shown).toMatchObject({ screenshotUrl: "(inline image)", comments: [{ body: "Hi" }] });
+    expect(shown).toMatchObject({ screenshotUrl: "inline: call show_screenshot", comments: [{ body: "Hi" }] });
     expect(JSON.stringify([shown, await read("show_thread", { id: "f1" })])).not.toMatch(/@|base64/);
   });
 
@@ -119,6 +137,9 @@ describe("the MCP server", () => {
   it("answers a failure as a tool error", async () => {
     save();
     const { call } = await connect();
-    expect(await call("show_feedback", { id: "nope" })).toEqual({ isError: true, text: `No feedback nope in ${path}` });
+    expect(await call("show_feedback", { id: "nope" })).toMatchObject({
+      isError: true,
+      text: `No feedback nope in ${path}`,
+    });
   });
 });
