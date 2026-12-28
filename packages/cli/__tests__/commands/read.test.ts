@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CommentResponse, FeedbackResponse } from "@siteping/core";
@@ -55,6 +55,8 @@ describe("siteping list", () => {
     expect(await ids("--message-regex", "^Wrong")).toEqual(["a"]);
     expect(await ids("--message-regex", "^wrong")).toEqual([]);
     expect(await ids("--url", "pricing", "--message", "broken")).toEqual(["b"]);
+    save(feedback({ id: "a" }), feedback({ id: "b", type: "question" }));
+    expect(await ids("--type", "question")).toEqual(["b"]);
   });
 
   it("sorts by each key, then by the next ones", async () => {
@@ -134,7 +136,13 @@ describe("siteping show and thread", () => {
     status: "wont_fix",
     resolvedAt: "2026-01-05T00:00:00.000Z",
     updatedAt: "2026-01-05T00:00:00.000Z",
-    annotations: [{ cssSelector: "#buy", textSnippet: "Buy now" } as FeedbackResponse["annotations"][number]],
+    annotations: [
+      {
+        cssSelector: "#buy",
+        textSnippet: "Buy now",
+        anchorKey: "buy-button",
+      } as FeedbackResponse["annotations"][number],
+    ],
     screenshotUrl: "data:image/jpeg;base64,AAAA",
     diagnostics: {
       console: [
@@ -162,9 +170,10 @@ Closed:     2026-01-05 00:00 UTC
 Viewport:   390x844
 Element:    #buy
 Text:       Buy now
-Screenshot: inline, see --format json
+Anchor:     buy-button
+Screenshot: inline, save it with: siteping screenshot f1
 Error:      boom
-Request:    GET /api/cart: 500
+Error:      GET /api/cart: 500
 
 1 comment:
 
@@ -198,15 +207,119 @@ Sam (team), 2026-01-03 08:30 UTC:
   it("lets no visitor text drive the terminal, or become Markdown", async () => {
     const hostile = "Hi\u001b[2J\u009b1A\r\n# Forged\n![x](https://evil.example) <img src=x>";
     save(feedback({ message: hostile, authorName: hostile, url: "/`x`", comments: [comment({ body: hostile })] }));
+    const headings: Record<string, string[]> = {
+      show: ["# Bug `f1`", "## Comments"],
+      report: ["# Feedback report", "## To handle", "### `` /`x` ``: 1 feedback"],
+    };
     for (const format of ["text", "markdown", "json"]) {
-      for (const args of [["list"], ["urls"], ["show", "f1"], ["thread", "f1"]]) {
+      for (const args of [["list"], ["urls"], ["report"], ["show", "f1"], ["thread", "f1"]]) {
+        if (format === "json" && args[0] === "report") continue;
         const { stdout } = await siteping(...args, "--format", format);
         // biome-ignore lint/suspicious/noControlCharactersInRegex: looking for control characters is the point
         expect(stdout).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
         if (format !== "markdown") continue;
-        expect(stdout.match(/^[> ]*#+ .*/gm) ?? []).toEqual(args[0] === "show" ? ["# Bug `f1`", "## Comments"] : []);
+        expect(stdout.match(/^[> ]*#+ .*/gm) ?? []).toEqual(headings[args[0] as string] ?? []);
         expect(stdout).not.toMatch(/(?<!\\)(<img|!\[|\]\()/);
       }
     }
+  });
+});
+
+describe("siteping report", () => {
+  const annotation = { cssSelector: "#buy", textSnippet: "Buy now", anchorKey: "buy" };
+
+  it("counts everything, details what is open by page, bugs first, and lists the rest", async () => {
+    const failed = { method: "GET", url: "/api/cart", status: 500, durationMs: 1, timestamp: "" };
+    save(
+      feedback({ id: "q", type: "question", url: "/pricing", createdAt: "2026-01-05T00:00:00Z" }),
+      feedback({
+        id: "b",
+        url: "/pricing",
+        status: "in_progress",
+        annotations: [annotation as FeedbackResponse["annotations"][number]],
+        screenshotUrl: "data:image/png;base64,AAAA",
+        diagnostics: { console: [], network: [failed, failed] },
+        comments: [comment()],
+      }),
+      feedback({ id: "home" }),
+      feedback({ id: "w", status: "wont_fix", message: "Add\nconfetti" }),
+    );
+    expect((await siteping("report")).stdout).toBe(`# Feedback report
+
+- **Total**: 4 feedbacks in \`${path}\`
+- **Status**: 2 open, 1 in progress, 1 won't fix
+- **Received**: 2026-01-02 to 2026-01-05
+- **Still to handle**: 3 (2 bug, 1 question)
+- **Awaiting a reply**: 1
+
+## To handle
+
+### \`/pricing\`: 2 feedbacks
+
+- **Bug** · in progress · Alice · 2026-01-02 · \`390x844\` · \`b\`
+
+  > Broken
+
+  - Element: \`#buy\`, “Buy now”, anchor \`buy\`
+  - Screenshot: \`siteping screenshot b\`
+  - Error: \`GET /api/cart: 500\`
+  - Reply from Sam (team, 2026-01-03):
+
+    > On it
+
+- **Question** · open · Alice · 2026-01-05 · \`390x844\` · \`q\` · **awaiting a reply**
+
+  > Broken
+
+### \`/\`: 1 feedback
+
+- **Bug** · open · Alice · 2026-01-02 · \`390x844\` · \`home\`
+
+  > Broken
+
+## Closed
+
+- won't fix · \`/\` · Add confetti · \`w\`
+`);
+    expect((await siteping("report", "--status", "open", "--type", "question")).stdout).toContain("1 feedback in");
+  });
+
+  it("reports an empty file, and refuses JSON", async () => {
+    save();
+    expect((await siteping("report")).stdout).toBe(`# Feedback report\n\n- **Total**: 0 feedbacks in \`${path}\`\n`);
+    expect(await siteping("report", "--format", "json")).toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining("list --format json"),
+    });
+  });
+});
+
+describe("siteping screenshot", () => {
+  it("saves an inline image where told", async () => {
+    save(feedback({ screenshotUrl: `data:image/png;base64,${Buffer.from("image").toString("base64")}` }));
+    const output = join(dir, "shot.png");
+    expect((await siteping("screenshot", "f1", "--output", output)).stdout).toBe(`Saved ${output}\n`);
+    expect(readFileSync(output, "utf8")).toBe("image");
+  });
+
+  it("names the file after the id, inside the current directory", async () => {
+    save(feedback({ id: "../../f1", screenshotUrl: "data:image/jpeg;base64,AAAA" }));
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      expect((await siteping("screenshot", "../../f1")).stdout).toBe("Saved ______f1.jpg\n");
+      expect(existsSync(join(dir, "______f1.jpg"))).toBe(true);
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
+  it.each([
+    [null, "has no screenshot"],
+    ["https://cdn.example.com/a.jpg", "open https://cdn.example.com/a.jpg"],
+    ["data:text/html;base64,AAAA", "not a JPEG"],
+  ])("says what is wrong with %s", async (screenshotUrl, reason) => {
+    save(feedback({ screenshotUrl }));
+    expect(await siteping("screenshot", "f1")).toMatchObject({ code: 1, stderr: expect.stringContaining(reason) });
   });
 });

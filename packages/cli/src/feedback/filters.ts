@@ -1,4 +1,4 @@
-import type { FeedbackResponse } from "@siteping/core";
+import { type FeedbackResponse, isClosedStatus } from "@siteping/core";
 
 /** The variants given must all match. */
 export interface TextFilter {
@@ -14,6 +14,15 @@ export function matchesText(value: string, { contains, exact, regex }: TextFilte
     (exact === undefined || value === exact) &&
     (regex === undefined || regex.test(value))
   );
+}
+
+export const isClosed = ({ status }: FeedbackResponse): boolean => isClosedStatus(status);
+
+/** The client spoke last: a question nobody answered, or a thread that ends with their reply. */
+export function awaitsReply({ type, status, comments }: FeedbackResponse): boolean {
+  if (isClosedStatus(status)) return false;
+  const last = comments?.at(-1);
+  return last ? last.authorRole !== "team" : type === "question";
 }
 
 type Comparison = (a: FeedbackResponse, b: FeedbackResponse) => number;

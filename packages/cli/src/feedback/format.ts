@@ -6,7 +6,7 @@ import type { Format } from "./options.js";
 
 const EXCERPT_LENGTH = 100;
 
-const STATUS_LABELS: Record<FeedbackStatus, string> = {
+export const STATUS_LABELS: Record<FeedbackStatus, string> = {
   open: "open",
   in_progress: "in progress",
   resolved: "resolved",
@@ -20,12 +20,13 @@ export const toJson = (value: unknown): string =>
     (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
 
-function excerpt(message: string): string {
+/** The start of a text, on one line. */
+export function excerpt(message: string): string {
   const line = oneLine(message);
   return line.length > EXCERPT_LENGTH ? `${line.slice(0, EXCERPT_LENGTH).trimEnd()}…` : line;
 }
 
-const day = (date: string): string => new Date(date).toISOString().slice(0, 10);
+export const day = (date: string): string => new Date(date).toISOString().slice(0, 10);
 const minute = (date: string): string => `${new Date(date).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 const replies = (count: number): string => `${count} ${count === 1 ? "comment" : "comments"}`;
 
@@ -44,9 +45,18 @@ export function formatList(feedbacks: FeedbackResponse[], format: Format): strin
   return entries.join("\n");
 }
 
+/** The console errors and failed requests recorded with a feedback. */
+export function errorsOf({ diagnostics }: FeedbackResponse): string[] {
+  const console = (diagnostics?.console ?? []).filter(({ level }) => level === "error").map(({ message }) => message);
+  const network = (diagnostics?.network ?? []).map(
+    ({ method, url, status }) => `${method} ${url}: ${status || "failed"}`,
+  );
+  return [...console, ...network];
+}
+
 /** What `show` lists above the message. `code` marks values to copy rather than read. */
 function factsOf(feedback: FeedbackResponse): { label: string; value: string; code?: boolean }[] {
-  const { authorName, authorEmail, createdAt, updatedAt, resolvedAt, screenshotUrl, diagnostics } = feedback;
+  const { authorName, authorEmail, createdAt, updatedAt, resolvedAt, screenshotUrl } = feedback;
   const facts: ReturnType<typeof factsOf> = [
     { label: "Status", value: STATUS_LABELS[feedback.status] },
     { label: "Page", value: feedback.url, code: true },
@@ -56,20 +66,20 @@ function factsOf(feedback: FeedbackResponse): { label: string; value: string; co
   if (updatedAt !== createdAt) facts.push({ label: "Updated", value: minute(updatedAt) });
   if (resolvedAt) facts.push({ label: "Closed", value: minute(resolvedAt) });
   facts.push({ label: "Viewport", value: feedback.viewport, code: true });
-  for (const { cssSelector, textSnippet } of feedback.annotations) {
+  for (const { cssSelector, textSnippet, anchorKey } of feedback.annotations) {
     facts.push({ label: "Element", value: cssSelector, code: true });
     if (textSnippet) facts.push({ label: "Text", value: excerpt(textSnippet) });
+    if (anchorKey) facts.push({ label: "Anchor", value: anchorKey, code: true });
   }
   if (screenshotUrl) {
     const inline = screenshotUrl.startsWith("data:");
-    facts.push({ label: "Screenshot", value: inline ? "inline, see --format json" : screenshotUrl, code: !inline });
+    facts.push({
+      label: "Screenshot",
+      value: inline ? `inline, save it with: siteping screenshot ${feedback.id}` : screenshotUrl,
+      code: !inline,
+    });
   }
-  for (const { level, message } of diagnostics?.console ?? []) {
-    if (level === "error") facts.push({ label: "Error", value: message, code: true });
-  }
-  for (const { method, url, status } of diagnostics?.network ?? []) {
-    facts.push({ label: "Request", value: `${method} ${url}: ${status || "failed"}`, code: true });
-  }
+  for (const error of errorsOf(feedback)) facts.push({ label: "Error", value: error, code: true });
   return facts;
 }
 
