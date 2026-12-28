@@ -49,14 +49,19 @@ import type {
 
 /**
  * The store returned by the dialect factories — the full contract, including
- * the ownership check, the atomic `createFeedbackIfAbsent` and discussion
+ * the ownership check, the atomic `createFeedbackIfAbsent`, tags and discussion
  * threads with the atomic `addCommentIfAbsent`.
  */
 export type DrizzleStore = SitepingStore &
   Required<
     Pick<
       SitepingStore,
-      "verifyProjectOwnership" | "createFeedbackIfAbsent" | "addComment" | "addCommentIfAbsent" | "deleteComment"
+      | "verifyProjectOwnership"
+      | "createFeedbackIfAbsent"
+      | "updateFeedbackTags"
+      | "addComment"
+      | "addCommentIfAbsent"
+      | "deleteComment"
     >
   >;
 
@@ -83,7 +88,7 @@ export interface DrizzleStoreOptions {
   logger?: DrizzleStoreLogger | undefined;
   /**
    * Clock for record timestamps: `createdAt` of new feedbacks and comments,
-   * `updatedAt` of status updates. Defaults to the system clock.
+   * `updatedAt` of status and tag updates. Defaults to the system clock.
    */
   now?: (() => Date) | undefined;
 }
@@ -217,7 +222,7 @@ export class DrizzleSitepingStore implements DrizzleStore {
       // ordinal, so a later insert always lists first.
       now: this.now(),
     });
-    const row: FeedbackRow = { ...feedback, screenshotUrl };
+    const row: FeedbackRow = { ...feedback, tags: feedback.tags ?? null, screenshotUrl };
 
     let inserted: boolean;
     try {
@@ -292,17 +297,29 @@ export class DrizzleSitepingStore implements DrizzleStore {
    *   or the update fails — a failed read leaves the row untouched.
    */
   async updateFeedback(submittedId: string, data: FeedbackUpdateInput): Promise<FeedbackRecord> {
+    // The gateway clamps updatedAt to the row's createdAt, which another
+    // process whose clock runs ahead may have stamped later than this clock.
+    return this.updateRow("updateFeedback", submittedId, (id) =>
+      this.gateway.updateStatus(id, { status: data.status, resolvedAt: data.resolvedAt, updatedAt: this.now() }),
+    );
+  }
+
+  /** Replace a feedback's tags. Reads and errors as in {@link updateFeedback}. */
+  async updateFeedbackTags(submittedId: string, tags: string[]): Promise<FeedbackRecord> {
+    return this.updateRow("updateFeedbackTags", submittedId, (id) =>
+      this.gateway.updateTags(id, { tags: toStorableValue(tags), updatedAt: this.now() }),
+    );
+  }
+
+  private async updateRow(
+    mutation: DrizzleStoreMutation,
+    submittedId: string,
+    update: (id: string) => Promise<FeedbackRow | null>,
+  ): Promise<FeedbackRecord> {
     const id = toStorableText(submittedId);
-    const { relationsOf, row } = await persistMutation("updateFeedback", { id }, async () => {
+    const { relationsOf, row } = await persistMutation(mutation, { id }, async () => {
       const relationsOf = await this.readRelations([id]);
-      // The gateway clamps updatedAt to the row's createdAt, which another
-      // process whose clock runs ahead may have stamped later than this clock.
-      const row = await this.gateway.updateStatus(id, {
-        status: data.status,
-        resolvedAt: data.resolvedAt,
-        updatedAt: this.now(),
-      });
-      return { relationsOf, row };
+      return { relationsOf, row: await update(id) };
     });
     if (!row) throw new StoreNotFoundError();
     return { ...row, ...relationsOf(id) };

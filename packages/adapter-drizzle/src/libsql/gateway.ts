@@ -150,6 +150,17 @@ export function createLibSQLGateway(
         .returning(feedbackColumns);
       return row ?? null;
     },
+    async updateTags(id, { tags, updatedAt }) {
+      const [row] = await db
+        .update(sitepingFeedbacks)
+        .set({
+          tags,
+          updatedAt: monotonicUpdatedAt(sitepingFeedbacks, updatedAt, GREATEST_VALUE_FUNCTION.sqlite),
+        })
+        .where(eq(sitepingFeedbacks.id, id))
+        .returning(feedbackColumns);
+      return row ?? null;
+    },
     async deleteById(id, options) {
       // Annotations and comments cascade only with `PRAGMA foreign_keys = ON`,
       // which libSQL does not guarantee — delete them explicitly in the same batch.
