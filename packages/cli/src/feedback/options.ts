@@ -65,13 +65,18 @@ export function httpOptions(options: Omit<GlobalOptions, "format">): Partial<Htt
   } as Partial<HttpSourceOptions>;
 }
 
+/** The same, once the endpoint and the project are known. */
+export function requireHttpOptions(options: Omit<GlobalOptions, "format">): HttpSourceOptions {
+  const { url, project, apiKey } = httpOptions(options);
+  if (!url) throw new CliError("Not logged in: run `siteping login`, or pass --store-url and --store-project");
+  if (!project) throw new CliError(`Pass the project of ${url} with --store-project, or set SITEPING_STORE_PROJECT`);
+  return { url, project, apiKey };
+}
+
 export function openSource(options: Omit<GlobalOptions, "format">): FeedbackSource {
   if (storeName(options) === "file") {
     if (!options.storePath) throw new CliError("Pass the JSON file with --store-path, or set SITEPING_STORE_PATH");
     return new FileSource({ path: options.storePath, project: options.storeProject });
   }
-  const { url, project, apiKey } = httpOptions(options);
-  if (!url) throw new CliError("Not logged in: run `siteping login`, or pass --store-url and --store-project");
-  if (!project) throw new CliError(`Pass the project of ${url} with --store-project, or set SITEPING_STORE_PROJECT`);
-  return new HttpSource({ url, project, apiKey });
+  return new HttpSource(requireHttpOptions(options));
 }

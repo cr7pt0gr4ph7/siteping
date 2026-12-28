@@ -7,7 +7,7 @@ import type { FeedbackResponse, FeedbackResponseList, SitepingAutomation } from 
 /**
  * Recording without the widget's UI, against the real handler
  * (`stack-server.mjs`): a page script through `window.__siteping`, and the
- * record-annotation skill's Playwright script.
+ * CLI's `annotate`, which the record-annotation skill uses.
  */
 
 const ORIGIN = "http://localhost:3998";
@@ -40,21 +40,26 @@ test("a page script records through window.__siteping, and the pin shows", async
   expect(stored).toMatchObject({ id: recorded.id, message: "From a script", type: "bug", authorName: "E2E Tester" });
 });
 
-test.describe("annotate.mjs", () => {
+test.describe("siteping annotate", () => {
   // It launches a Chromium of its own, whichever browser runs the test.
   test.beforeEach(({ browserName }) => {
-    test.skip(browserName !== "chromium", "the script drives Chromium only");
+    test.skip(browserName !== "chromium", "the command drives Chromium only");
   });
 
   function annotate(args: string[], env: Record<string, string> = {}) {
-    const script = join(root, "skills/record-annotation/scripts/annotate.mjs");
+    const cli = [join(root, "packages/cli/dist/index.js"), "annotate", "--format", "json"];
     return new Promise<{ ok: boolean; stdout: string; stderr: string }>((resolve) => {
-      execFile(process.execPath, [script, ...args], { cwd: root, env: { ...process.env, ...env } }, (error, out, err) =>
+      // No saved login: only what the test passes.
+      const options = { cwd: root, env: { ...process.env, XDG_CONFIG_HOME: join(root, "nowhere"), ...env } };
+      execFile(process.execPath, [...cli, ...args], options, (error, out, err) =>
         resolve({ ok: !error, stdout: out, stderr: err }),
       );
     });
   }
   const widget = join(root, "packages/widget/dist/index.global.js");
+  const inject = (path: string, project: string) => {
+    return ["--inject", "--store-url", `${ORIGIN}${path}`, "--store-project", project, "--widget", widget];
+  };
   const author = ["--author", "Claude", "--email", "claude@example.com"];
 
   test("records through the page's own widget", async ({ request }, testInfo) => {
@@ -72,7 +77,7 @@ test.describe("annotate.mjs", () => {
   test("records on a page without a widget, with a screenshot", async ({ request }, testInfo) => {
     const project = projectFor(testInfo);
     const args = ["--page", `${ORIGIN}/inbox`, "--target", "#root", "--message", "Loaded copy", "--type", "change"];
-    const copy = ["--endpoint", "/api/siteping", "--project", project, "--widget", widget, "--screenshot"];
+    const copy = [...inject("/api/siteping", project), "--screenshot"];
     const result = await annotate([...args, ...copy, ...author]);
 
     expect(result.stderr).toBe("");
@@ -85,12 +90,12 @@ test.describe("annotate.mjs", () => {
   test("signs the submission with the key, out of the page's sight", async ({ request }, testInfo) => {
     const project = projectFor(testInfo);
     const args = ["--page", `${ORIGIN}/inbox`, "--target", "#root", "--message", "Signed"];
-    const copy = ["--endpoint", "/api/siteping-private", "--project", project, "--widget", widget];
-    const unsigned = await annotate([...args, ...copy, ...author], { SITEPING_API_KEY: "" });
+    const copy = inject("/api/siteping-private", project);
+    const unsigned = await annotate([...args, ...copy, ...author], { SITEPING_STORE_API_KEY: "" });
     expect(unsigned.ok).toBe(false);
     expect(unsigned.stderr).toContain("401");
 
-    const signed = await annotate([...args, ...copy, ...author], { SITEPING_API_KEY: "e2e-key" });
+    const signed = await annotate([...args, ...copy, ...author], { SITEPING_STORE_API_KEY: "e2e-key" });
     expect(signed.stderr).toBe("");
     expect(await listFeedbacks(request, project)).toHaveLength(1);
   });

@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
 import type { FeedbackStatus } from "@siteping/core";
 import { type Command, Option } from "commander";
 import { commentInput } from "../feedback/comment-input.js";
 import { toJson } from "../feedback/format.js";
 import { type GlobalOptions, openSource } from "../feedback/options.js";
 import { action } from "../utils/action.js";
+import { readMessage } from "../utils/message.js";
 import { print } from "../utils/print.js";
 
 interface CommentOptions extends GlobalOptions {
@@ -43,8 +43,7 @@ export function addWriteCommands(program: Command): void {
     .action(
       action(async (command) => {
         const { message, author, email, format, ...store } = command.optsWithGlobals<CommentOptions>();
-        const body = message === "-" ? readFileSync(0, "utf8") : message;
-        const input = commentInput({ body, authorName: author, authorEmail: email });
+        const input = commentInput({ body: readMessage(message), authorName: author, authorEmail: email });
         const id = command.args[0] as string;
         const comment = await openSource(store).addComment(id, input);
         print(format === "json" ? toJson(comment) : `Commented on ${id}`);

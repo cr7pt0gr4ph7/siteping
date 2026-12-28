@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { addAnnotateCommand } from "./commands/annotate.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { initCommand } from "./commands/init.js";
 import { addLoginCommands } from "./commands/login.js";
@@ -54,6 +55,7 @@ program.commandsGroup("Feedback (experimental, may change in a minor release):")
 addLoginCommands(program);
 addReadCommands(program);
 addWriteCommands(program);
+addAnnotateCommand(program);
 addMcpCommand(program);
 
 // `siteping list | head` closes the pipe early: that is no failure.
