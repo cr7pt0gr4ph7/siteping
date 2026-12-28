@@ -4,7 +4,7 @@ import * as z from "zod";
 import { type AnnotateOptions, annotate, type Finding } from "../feedback/annotate.js";
 import { excerpt, toJson } from "../feedback/format.js";
 import { oneLine } from "../feedback/markdown.js";
-import { type GlobalOptions, requireHttpOptions, storeName } from "../feedback/options.js";
+import { type GlobalOptions, isJson, requireHttpOptions, storeName } from "../feedback/options.js";
 import { CliError } from "../feedback/source.js";
 import { action, printError } from "../utils/action.js";
 import { readJson, readMessage } from "../utils/message.js";
@@ -164,15 +164,15 @@ export function addAnnotateCommand(program: Command): void {
         for (const result of results) {
           if ("error" in result) {
             printError(options.from ? `${result.finding.annotation.target}: ${result.error}` : result.error);
-          } else if (options.format !== "json") {
+          } else if (!isJson(options.format)) {
             const { id, url, viewport, elements } = summarize(result.feedback);
             print(`Recorded ${oneLine(`${id} on ${url} (${viewport}), at ${elements.map(describe).join(", ")}`)}`);
           }
         }
-        if (options.format !== "json") return;
+        if (!isJson(options.format)) return;
         const recorded = results.flatMap((result) => ("feedback" in result ? [summarize(result.feedback)] : []));
-        if (options.from) print(toJson(recorded));
-        else if (recorded[0]) print(toJson(recorded[0]));
+        if (options.from) print(toJson(recorded, options.format));
+        else if (recorded[0]) print(toJson(recorded[0], options.format));
       }),
     )
     .addHelpText(

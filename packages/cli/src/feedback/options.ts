@@ -5,8 +5,11 @@ import { FileSource } from "./file-source.js";
 import { HttpSource, type HttpSourceOptions } from "./http-source.js";
 import { CliError, type FeedbackSource } from "./source.js";
 
-export const FORMATS = ["text", "markdown", "json"] as const;
+export const FORMATS = ["text", "markdown", "json", "json:pretty", "json:compact"] as const;
 export type Format = (typeof FORMATS)[number];
+export type JsonFormat = Extract<Format, `json${string}`>;
+
+export const isJson = (format: Format): format is JsonFormat => format.startsWith("json");
 
 /** The options every feedback command takes, from the command line or the environment. */
 export interface GlobalOptions {
@@ -33,7 +36,11 @@ export function addGlobalOptions(program: Command): void {
       ),
     )
     .addOption(new Option("--store-path <file>", "file: JSON file the panel exported").env("SITEPING_STORE_PATH"))
-    .addOption(new Option("--format <format>", "Output format").choices(FORMATS).default("text"));
+    .addOption(
+      new Option("--format <format>", "Output format; json is json:compact, on a single line")
+        .choices(FORMATS)
+        .default("text"),
+    );
 }
 
 /** Refuse what `fetch` would misread, and give one spelling to each URL. */

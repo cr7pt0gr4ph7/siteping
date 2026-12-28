@@ -3,7 +3,7 @@ import { FEEDBACK_TYPES, type FeedbackResponse, type FeedbackType } from "@sitep
 import { type Command, InvalidArgumentError, Option } from "commander";
 import { countUrls, matchesText, SORT_KEYS, type SortKey, sortFeedbacks } from "../feedback/filters.js";
 import { formatFeedback, formatList, formatThread, formatUrls, toJson } from "../feedback/format.js";
-import { type GlobalOptions, openSource } from "../feedback/options.js";
+import { type GlobalOptions, isJson, openSource } from "../feedback/options.js";
 import { formatReport, pick } from "../feedback/report.js";
 import { inlineScreenshot } from "../feedback/screenshot.js";
 import {
@@ -123,7 +123,7 @@ export function addReadCommands(program: Command): void {
     .action(
       action(async (command) => {
         const options = command.optsWithGlobals<UrlOptions>();
-        if (options.format === "json") throw new CliError("A report is Markdown: for JSON, use list --format json");
+        if (isJson(options.format)) throw new CliError("A report is Markdown: for JSON, use list --format json");
         const source = openSource(options);
         const ids = command.args;
         const feedbacks = await select(options, {}, source);
@@ -166,7 +166,7 @@ export function addReadCommands(program: Command): void {
         } catch (error) {
           throw new CliError(`Could not write ${path}: ${(error as Error).message}`);
         }
-        print(options.format === "json" ? toJson({ path }) : `Saved ${path}`);
+        print(isJson(options.format) ? toJson({ path }, options.format) : `Saved ${path}`);
       }),
     );
 

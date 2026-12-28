@@ -100,7 +100,7 @@ describe("siteping list", () => {
     [["list", "--sort-by", "age"], "Allowed keys are created"],
     [["list", "--url-regex", "("], "Invalid regular expression"],
     [["list", "--status", "resolved"], "Allowed choices are open, closed, all"],
-    [["list", "--format", "xml"], "Allowed choices are text, markdown, json"],
+    [["list", "--format", "xml"], "Allowed choices are text, markdown, json, json:pretty, json:compact"],
     [["list", "--store", "sqlite"], "Allowed choices are http, file"],
   ])("refuses %j", async (args, reason) => {
     save();
@@ -195,6 +195,15 @@ Sam (team), 2026-01-03 08:30 UTC:
     expect((await siteping("thread", "f2")).stdout).toBe("No comments.\n");
   });
 
+  it("prints JSON on a single line, unless asked for json:pretty", async () => {
+    save(detailed);
+    const compact = `${JSON.stringify(detailed)}\n`;
+    expect((await siteping("show", "f1", "--format", "json")).stdout).toBe(compact);
+    expect((await siteping("show", "f1", "--format", "json:compact")).stdout).toBe(compact);
+    const { stdout } = await siteping("show", "f1", "--format", "json:pretty");
+    expect(stdout).toBe(`${JSON.stringify(detailed, null, 2)}\n`);
+  });
+
   it("fails on an unknown id", async () => {
     save(detailed);
     for (const command of ["show", "thread"]) {
@@ -213,9 +222,9 @@ Sam (team), 2026-01-03 08:30 UTC:
       show: ["# Bug `f1`", "## Comments"],
       report: ["# Feedback report", "## To handle", "### `` /`x` ``: 1 feedback"],
     };
-    for (const format of ["text", "markdown", "json"]) {
+    for (const format of ["text", "markdown", "json", "json:pretty"]) {
       for (const args of [["list"], ["urls"], ["report"], ["show", "f1"], ["thread", "f1"]]) {
-        if (format === "json" && args[0] === "report") continue;
+        if (format.startsWith("json") && args[0] === "report") continue;
         const { stdout } = await siteping(...args, "--format", format);
         // biome-ignore lint/suspicious/noControlCharactersInRegex: looking for control characters is the point
         expect(stdout).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
@@ -304,10 +313,12 @@ describe("siteping report", () => {
   it("reports an empty file, and refuses JSON", async () => {
     save();
     expect((await siteping("report")).stdout).toBe(`# Feedback report\n\n- **Total**: 0 feedbacks in \`${path}\`\n`);
-    expect(await siteping("report", "--format", "json")).toMatchObject({
-      code: 1,
-      stderr: expect.stringContaining("list --format json"),
-    });
+    for (const format of ["json", "json:pretty", "json:compact"]) {
+      expect(await siteping("report", "--format", format)).toMatchObject({
+        code: 1,
+        stderr: expect.stringContaining("list --format json"),
+      });
+    }
   });
 });
 

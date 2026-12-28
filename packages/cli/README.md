@@ -31,7 +31,7 @@ npx @siteping/cli init
 | `start <id...>`, `resolve <id...>`, `reopen <id...>`, `comment <id>` | Change the status, or reply as the team |
 | `mcp [--read-only]` | MCP server on stdio, for an assistant to do the same |
 
-The feedback commands, `login` to `mcp`, are experimental: they may change in a minor release. They print `--format text`, `markdown` or `json`, and also work on a JSON file the widget's panel exported (`--store-path feedback.json`).
+The feedback commands, `login` to `mcp`, are experimental: they may change in a minor release. They print `--format text`, `markdown` or `json` (on a single line; `json:pretty` indents it), and also work on a JSON file the widget's panel exported (`--store-path feedback.json`).
 
 Commit before `sync`: it re-prints the whole schema file, so formatting normalizes across your own models too.
 

@@ -120,7 +120,7 @@ These options work with every command above, before or after its name. Each has 
 | `--store-project <name>` | `SITEPING_STORE_PROJECT` | The widget's `projectName`. Optional with `file` |
 | `--store-api-key <key>` | `SITEPING_STORE_API_KEY` | `http`: the endpoint's `apiKey`. Prefer the variable: other users of the machine can see a command line |
 | `--store-path <file>` | `SITEPING_STORE_PATH` | `file`: the JSON file the widget's panel exported, or `list --format json` printed |
-| `--format text\|markdown\|json` | | Output format. Default: `text` |
+| `--format <format>` | | Output format: `text` (default), `markdown`, `json:pretty` (indented) or `json:compact` (on a single line). `json` means `json:compact` |
 
 `login` saves its answers in `~/.config/siteping/credentials.json` (`$XDG_CONFIG_HOME` or, on Windows, `%APPDATA%` moves it), readable by you alone. The key is stored as plain text, and only ever sent to the URL it was saved with. In CI, skip `login` and set the variables.
 

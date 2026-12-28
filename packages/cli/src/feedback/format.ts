@@ -2,7 +2,7 @@ import type { CommentResponse, FeedbackResponse, FeedbackStatus } from "@sitepin
 import { toPrintable } from "../utils/printable.js";
 import type { UrlCount } from "./filters.js";
 import { codeSpan, escapeMarkdown, oneLine, quote } from "./markdown.js";
-import type { Format } from "./options.js";
+import { type Format, isJson, type JsonFormat } from "./options.js";
 
 const EXCERPT_LENGTH = 100;
 
@@ -14,8 +14,8 @@ export const STATUS_LABELS: Record<FeedbackStatus, string> = {
 };
 
 /** JSON escapes C0 controls itself, but not the C1 ones some terminals obey. */
-export const toJson = (value: unknown): string =>
-  JSON.stringify(value, null, 2).replace(
+export const toJson = (value: unknown, format: JsonFormat): string =>
+  JSON.stringify(value, null, format === "json:pretty" ? 2 : undefined).replace(
     /[\u007f-\u009f]/g,
     (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
   );
@@ -31,7 +31,7 @@ const minute = (date: string): string => `${new Date(date).toISOString().slice(0
 const replies = (count: number): string => `${count} ${count === 1 ? "comment" : "comments"}`;
 
 export function formatList(feedbacks: FeedbackResponse[], format: Format): string {
-  if (format === "json") return toJson(feedbacks);
+  if (isJson(format)) return toJson(feedbacks, format);
   if (feedbacks.length === 0) return "No feedback found.";
   const entries = feedbacks.map(({ id, type, status, createdAt, url, authorName, comments, message }) => {
     const count = comments?.length ? [replies(comments.length)] : [];
@@ -96,7 +96,7 @@ function commentText({ authorName, authorRole, createdAt, body }: CommentRespons
 }
 
 export function formatFeedback(feedback: FeedbackResponse, format: Format): string {
-  if (format === "json") return toJson(feedback);
+  if (isJson(format)) return toJson(feedback, format);
   const { id, type, message, comments = [] } = feedback;
   const kind = type[0]?.toUpperCase() + type.slice(1);
   const thread = comments.map((comment) => commentText(comment, format));
@@ -115,13 +115,13 @@ export function formatFeedback(feedback: FeedbackResponse, format: Format): stri
 }
 
 export function formatThread(comments: CommentResponse[], format: Format): string {
-  if (format === "json") return toJson(comments);
+  if (isJson(format)) return toJson(comments, format);
   if (comments.length === 0) return "No comments.";
   return comments.map((comment) => commentText(comment, format)).join("\n\n");
 }
 
 export function formatUrls(urls: UrlCount[], format: Format): string {
-  if (format === "json") return toJson(urls);
+  if (isJson(format)) return toJson(urls, format);
   if (urls.length === 0) return "No feedback found.";
   if (format === "markdown") return urls.map(({ url, count }) => `- ${codeSpan(url)}: ${count}`).join("\n");
   const width = String(urls[0]?.count).length;

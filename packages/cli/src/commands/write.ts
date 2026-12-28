@@ -3,7 +3,7 @@ import { type Command, Option } from "commander";
 import * as z from "zod";
 import { commentInput } from "../feedback/comment-input.js";
 import { toJson } from "../feedback/format.js";
-import { type GlobalOptions, openSource } from "../feedback/options.js";
+import { type GlobalOptions, isJson, openSource } from "../feedback/options.js";
 import { CliError, changeStatus, type StatusChange } from "../feedback/source.js";
 import { action, printError } from "../utils/action.js";
 import { readJson, readMessage } from "../utils/message.js";
@@ -60,11 +60,17 @@ function addStatusCommand(program: Command, name: string, description: string, s
         const results = await changeStatus(openSource(store), changes, status);
         for (const result of results) {
           if ("error" in result) printError(result.error);
-          else if (format !== "json") print(`${done} ${result.id}`);
+          else if (!isJson(format)) print(`${done} ${result.id}`);
         }
         const changed = results.flatMap((result) => ("feedback" in result ? [result] : []));
         warnUnlessTeam(changed.map(({ comment }) => comment));
-        if (format === "json") print(toJson(changed.map(({ feedback }) => feedback)));
+        if (isJson(format))
+          print(
+            toJson(
+              changed.map(({ feedback }) => feedback),
+              format,
+            ),
+          );
       }),
     );
 }
@@ -94,7 +100,7 @@ export function addWriteCommands(program: Command): void {
         const input = commentInput({ body: readMessage(message), authorName: author, authorEmail: email });
         const id = command.args[0] as string;
         const comment = await openSource(store).addComment(id, input);
-        print(format === "json" ? toJson(comment) : `Commented on ${id}`);
+        print(isJson(format) ? toJson(comment, format) : `Commented on ${id}`);
         warnUnlessTeam([comment]);
       }),
     )
