@@ -11,7 +11,7 @@ export function addMcpCommand(program: Command): void {
   program
     .command("mcp")
     .description("Start an MCP server on stdio, for an assistant to read and handle the feedback")
-    .option("--read-only", "Leave out the tools that resolve, reopen and comment")
+    .option("--read-only", "Leave out the tools that change a status or comment")
     .addOption(
       new Option("--author <name>", "Name the assistant's comments are signed with")
         .env("SITEPING_AUTHOR")

@@ -64,22 +64,26 @@ export async function findFeedback(source: FeedbackSource, id: string): Promise<
   throw notFound(id, source);
 }
 
+export interface StatusChange {
+  id: string;
+  reply?: CommentInput | undefined;
+}
+
 export type StatusResult =
   | { id: string; feedback: FeedbackResponse; comment?: CommentResponse }
   | { id: string; error: string };
 
 /**
- * Change several feedbacks, and reply to each. One that fails doesn't stop the
+ * Change several feedbacks, and reply to those that have a reply. One that fails doesn't stop the
  * others. The status goes first: trying again repeats it harmlessly, not the reply.
  */
 export async function changeStatus(
   source: FeedbackSource,
-  ids: readonly string[],
+  changes: readonly StatusChange[],
   status: FeedbackStatus,
-  reply?: CommentInput,
 ): Promise<StatusResult[]> {
   const results: StatusResult[] = [];
-  for (const id of new Set(ids)) {
+  for (const { id, reply } of changes) {
     let changed = false;
     try {
       const feedback = await source.setStatus(id, status);

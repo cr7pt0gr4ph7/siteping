@@ -139,7 +139,7 @@ export function createMcpServer({ source, version, readOnly, author }: McpServer
   );
 
   server.registerTool(
-    "report_feedback",
+    "feedback_report",
     {
       description:
         "Read many feedbacks at once, as Markdown: counts by status and type, then open ones in full with their " +
@@ -191,16 +191,23 @@ export function createMcpServer({ source, version, readOnly, author }: McpServer
     server.registerTool(
       name,
       {
-        description: `${description} With \`message\`, also replies that to each. Authors, often clients, can see both.`,
-        inputSchema: z.object({ ids: z.array(id).min(1).max(100), message: message.optional() }),
+        description: `${description} A \`message\` also replies to that feedback. Its author, often a client, can see both.`,
+        inputSchema: z.object({
+          feedback: z
+            .array(z.object({ id, message: message.optional() }))
+            .min(1)
+            .max(100),
+        }),
         annotations: { readOnlyHint: false, destructiveHint: false },
       },
       async (query) => {
-        const reply =
-          query.message === undefined
-            ? undefined
-            : commentInput({ body: query.message, authorName: author, authorEmail: "" });
-        const results = await changeStatus(source, query.ids, status, reply);
+        const changes = query.feedback.map((change) => ({
+          id: change.id,
+          ...(change.message && {
+            reply: commentInput({ body: change.message, authorName: author, authorEmail: "" }),
+          }),
+        }));
+        const results = await changeStatus(source, changes, status);
         return {
           ...json(
             results.map((result) => ("error" in result ? result : { id: result.id, status: result.feedback.status })),

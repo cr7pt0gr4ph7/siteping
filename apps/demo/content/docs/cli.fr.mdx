@@ -185,6 +185,8 @@ Pour enregistrer toute une revue dans un seul navigateur, passez un fichier JSON
 npx @siteping/cli resolve <feedback-id> <feedback-id> --author Sam --message "Corrigé, en ligne demain"
 ```
 
+Pour répondre à chacun séparément, passez avec `--from` un tableau JSON de `{ "id", "message" }`, à la place des identifiants.
+
 ### Serveur MCP
 
 `mcp` permet à un assistant de travailler avec les feedbacks par le [Model Context Protocol](https://modelcontextprotocol.io), sur stdio. Après `login`, ajoutez-le par exemple à Claude Code :
@@ -206,7 +208,7 @@ Pour le partager avec votre équipe, mettez-le dans le `.mcp.json` du projet, qu
 }
 ```
 
-Il propose `list_feedback`, `list_urls`, `report_feedback`, `show_feedback`, `show_thread` et `show_screenshot`, et, sans `--read-only`, `start_feedback`, `resolve_feedback`, `reopen_feedback` et `comment_on_feedback`. Les commentaires sont signés « Assistant », ou du nom donné par `--author` : l'assistant ne peut pas le choisir. Les adresses e-mail sont exclues de ce qu'il lit, et seul `show_screenshot` renvoie une capture d'écran.
+Il propose `list_feedback`, `list_urls`, `feedback_report`, `show_feedback`, `show_thread` et `show_screenshot`, et, sans `--read-only`, `start_feedback`, `resolve_feedback`, `reopen_feedback` et `comment_on_feedback`. Les commentaires sont signés « Assistant », ou du nom donné par `--author` : l'assistant ne peut pas le choisir. Les adresses e-mail sont exclues de ce qu'il lit, et seul `show_screenshot` renvoie une capture d'écran.
 
 > **Un feedback est un texte écrit par vos visiteurs.** Le serveur demande à l'assistant de le traiter comme une donnée, mais un message conçu pour cela peut toujours tenter de l'influencer. Utilisez `--read-only`, ou approuvez un à un les appels des outils d'écriture, quand n'importe qui peut laisser un feedback.
 

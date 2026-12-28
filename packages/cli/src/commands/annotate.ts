@@ -1,14 +1,13 @@
-import { readFileSync } from "node:fs";
 import { FEEDBACK_TYPES, type FeedbackResponse, type FeedbackType, type RectData } from "@siteping/core";
 import { type Command, InvalidArgumentError, Option } from "commander";
 import * as z from "zod";
 import { type AnnotateOptions, annotate, type Finding } from "../feedback/annotate.js";
-import { toJson } from "../feedback/format.js";
+import { excerpt, toJson } from "../feedback/format.js";
 import { oneLine } from "../feedback/markdown.js";
 import { type GlobalOptions, requireHttpOptions, storeName } from "../feedback/options.js";
 import { CliError } from "../feedback/source.js";
 import { action, printError } from "../utils/action.js";
-import { readMessage } from "../utils/message.js";
+import { readJson, readMessage } from "../utils/message.js";
 import { print } from "../utils/print.js";
 
 interface CommandOptions extends GlobalOptions {
@@ -59,18 +58,6 @@ const findingSchema = z.strictObject({
   viewport: z.string().optional(),
 });
 
-function readFindings(path: string): z.infer<typeof findingSchema>[] {
-  let data: unknown;
-  try {
-    data = JSON.parse(path === "-" ? readMessage(path) : readFileSync(path, "utf8"));
-  } catch (error) {
-    throw new CliError(`Could not read ${path}: ${(error as Error).message}`);
-  }
-  const { data: findings, error } = z.array(findingSchema).min(1).safeParse(data);
-  if (!findings) throw new CliError(`${path}: ${z.prettifyError(error)}`);
-  return findings;
-}
-
 function toFindings(options: CommandOptions): Finding[] {
   const { page, target, message, from, type, region, author, email, screenshot, viewport } = options;
   // An absent option keeps the widget's own default.
@@ -84,7 +71,7 @@ function toFindings(options: CommandOptions): Finding[] {
     return [{ page, viewport, annotation }];
   }
   if (target || message || region) throw new CliError("--from replaces --target, --message and --region");
-  return readFindings(from).map((finding, index) => {
+  return readJson(from, z.array(findingSchema).min(1)).map((finding, index) => {
     const url = URL.parse(finding.page ?? page ?? "", page);
     if (!url) throw new CliError(`Finding ${index + 1} has no page: give it a full URL, or a path with --page`);
     try {
@@ -122,9 +109,21 @@ function toAnnotateOptions(options: CommandOptions): AnnotateOptions {
 }
 
 /** What tells where the pin landed: the rest was passed in, or is a screenshot too heavy to print. */
-function summarize({ id, projectName, url, type, status, message, annotations, screenshotUrl }: FeedbackResponse) {
-  const elements = annotations.map(({ cssSelector, textSnippet }) => ({ cssSelector, textSnippet }));
-  return { id, projectName, url, type, status, message, elements, hasScreenshot: Boolean(screenshotUrl) };
+function summarize({ annotations, screenshotUrl, ...feedback }: FeedbackResponse) {
+  const { id, projectName, url, viewport, type, status, message } = feedback;
+  const elements = annotations.map(({ cssSelector, textSnippet, anchorKey }) => ({
+    cssSelector,
+    textSnippet,
+    anchorKey: anchorKey ?? null,
+  }));
+  const hasScreenshot = Boolean(screenshotUrl);
+  return { id, projectName, url, viewport, type, status, message, elements, hasScreenshot };
+}
+
+/** The element in the page's words: a generated selector alone doesn't tell whether it is the one meant. */
+function describe({ cssSelector, textSnippet, anchorKey }: ReturnType<typeof summarize>["elements"][number]): string {
+  const text = textSnippet ? ` "${excerpt(textSnippet)}"` : "";
+  return `${cssSelector}${text}${anchorKey ? ` (anchor ${anchorKey})` : ""}`;
 }
 
 export function addAnnotateCommand(program: Command): void {
@@ -166,10 +165,8 @@ export function addAnnotateCommand(program: Command): void {
           if ("error" in result) {
             printError(options.from ? `${result.finding.annotation.target}: ${result.error}` : result.error);
           } else if (options.format !== "json") {
-            const { id, url, elements } = summarize(result.feedback);
-            print(
-              `Recorded ${oneLine(`${id} on ${url}, at ${elements.map(({ cssSelector }) => cssSelector).join(", ")}`)}`,
-            );
+            const { id, url, viewport, elements } = summarize(result.feedback);
+            print(`Recorded ${oneLine(`${id} on ${url} (${viewport}), at ${elements.map(describe).join(", ")}`)}`);
           }
         }
         if (options.format !== "json") return;

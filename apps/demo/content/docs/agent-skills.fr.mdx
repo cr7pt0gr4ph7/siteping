@@ -50,7 +50,7 @@ Un feedback est un texte écrit par vos visiteurs. Les skills demandent à Claud
 Les feedbacks peuvent porter une revue d'un agent à un autre, sans rien d'autre en commun :
 
 1. Le relecteur enregistre ses constats en un seul appel, avec `annotate --from findings.json`.
-2. Celui qui corrige les lit tous en un seul appel, `report --status open`, les marque avec `start`, les corrige, puis les clôt avec `resolve --message "Corrigé dans …"`.
+2. Celui qui corrige les lit tous en un seul appel, `report --status open`, les marque avec `start`, les corrige, puis les clôt en un seul appel, `resolve --from reponses.json`.
 3. Le relecteur vérifie sur la page ceux qui sont clos, et renvoie ce qui n'est pas corrigé avec `reopen --message "…"`.
 
 Vous pouvez suivre, et intervenir, depuis le widget ou l'[inbox](/fr/docs/dashboard).

@@ -62,7 +62,7 @@ describe("the MCP server", () => {
     const reading = [
       "list_feedback",
       "list_urls",
-      "report_feedback",
+      "feedback_report",
       "show_feedback",
       "show_thread",
       "show_screenshot",
@@ -110,7 +110,7 @@ describe("the MCP server", () => {
     expect(await read("list_feedback", { status: "all", url: "PRIC" })).toMatchObject({ total: 1 });
     expect(await read("list_feedback", { offset: 1, type: "question" })).toMatchObject({ total: 1, feedbacks: [] });
     expect(await read("list_feedback", { type: "question" })).toMatchObject({ feedbacks: [{ awaitingReply: true }] });
-    const report = (await call("report_feedback")).text;
+    const report = (await call("feedback_report")).text;
     expect(report).toContain("- **Status**: 2 open, 1 resolved");
     expect(report).toContain("    > Hi");
     expect(report).not.toMatch(/alice@|base64/);
@@ -131,14 +131,14 @@ describe("the MCP server", () => {
   it("resolves, reopens and comments under the configured name", async () => {
     save(feedback());
     const { read, call } = await connect();
-    expect(await read("start_feedback", { ids: ["f1"] })).toEqual([{ id: "f1", status: "in_progress" }]);
-    const mixed = await call("resolve_feedback", { ids: ["f1", "nope"], message: "Live" });
+    expect(await read("start_feedback", { feedback: [{ id: "f1" }] })).toEqual([{ id: "f1", status: "in_progress" }]);
+    const mixed = await call("resolve_feedback", { feedback: [{ id: "f1", message: "Live" }, { id: "nope" }] });
     expect(mixed).toMatchObject({ isError: true });
     expect(JSON.parse(mixed.text)).toMatchObject([
       { id: "f1", status: "resolved" },
       { id: "nope", error: expect.any(String) },
     ]);
-    expect(await read("reopen_feedback", { ids: ["f1"] })).toEqual([{ id: "f1", status: "open" }]);
+    expect(await read("reopen_feedback", { feedback: [{ id: "f1" }] })).toEqual([{ id: "f1", status: "open" }]);
     expect(await read("comment_on_feedback", { id: "f1", message: "Done", author: "Alice" })).toMatchObject({
       authorName: "Bot",
       authorRole: "team",

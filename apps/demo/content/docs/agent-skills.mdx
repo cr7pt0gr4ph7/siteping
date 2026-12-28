@@ -50,7 +50,7 @@ Feedback is text written by your visitors. The skills tell Claude to treat it as
 Feedback can carry a review from one agent to another, with nothing else shared between them:
 
 1. The reviewer records its findings in one call, with `annotate --from findings.json`.
-2. The implementer reads them all in one call, `report --status open`, marks them with `start`, fixes them, and closes them with `resolve --message "Fixed in …"`.
+2. The implementer reads them all in one call, `report --status open`, marks them with `start`, fixes them, and closes them in one call, `resolve --from replies.json`.
 3. The reviewer checks the closed ones on the page, and sends back what is not fixed with `reopen --message "…"`.
 
 You can follow along, and step in, from the widget or the [inbox](/docs/dashboard).

@@ -35,7 +35,7 @@ describe.each(skills)("$name", ({ name, text }) => {
 
   it("names only tools the MCP server has", () => {
     const server = readFileSync(join(root, "packages/cli/src/feedback/mcp-server.ts"), "utf8");
-    for (const [, tool] of text.matchAll(/`([a-z]+_(?:on_)?(?:feedback|urls|thread|screenshot))`/g)) {
+    for (const [, tool] of text.matchAll(/`([a-z]+_(?:on_)?(?:feedback|urls|thread|screenshot|report))`/g)) {
       expect(server).toContain(`"${tool}"`);
     }
   });

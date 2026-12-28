@@ -185,6 +185,8 @@ To record a whole review in one browser, pass a JSON file with `--from` (or `-` 
 npx @siteping/cli resolve <feedback-id> <feedback-id> --author Sam --message "Fixed, live tomorrow"
 ```
 
+To reply to each on its own, pass a JSON array of `{ "id", "message" }` with `--from`, instead of the ids.
+
 ### MCP server
 
 `mcp` lets an assistant work with the feedback over the [Model Context Protocol](https://modelcontextprotocol.io), on stdio. After `login`, add it to Claude Code, for example:
@@ -206,7 +208,7 @@ To share it with your team, put it in the project's `.mcp.json`, which holds no 
 }
 ```
 
-It offers `list_feedback`, `list_urls`, `report_feedback`, `show_feedback`, `show_thread` and `show_screenshot`, and, without `--read-only`, `start_feedback`, `resolve_feedback`, `reopen_feedback` and `comment_on_feedback`. Comments are signed "Assistant", or the name in `--author`: the assistant can't choose it. Email addresses are left out of what it reads, and `show_screenshot` alone returns a screenshot.
+It offers `list_feedback`, `list_urls`, `feedback_report`, `show_feedback`, `show_thread` and `show_screenshot`, and, without `--read-only`, `start_feedback`, `resolve_feedback`, `reopen_feedback` and `comment_on_feedback`. Comments are signed "Assistant", or the name in `--author`: the assistant can't choose it. Email addresses are left out of what it reads, and `show_screenshot` alone returns a screenshot.
 
 > **Feedback is text written by your visitors.** The server tells the assistant to treat it as data, but a crafted message can still try to steer it. Use `--read-only`, or approve the writing tools call by call, when anyone can leave feedback.
 

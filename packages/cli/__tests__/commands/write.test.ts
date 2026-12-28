@@ -50,8 +50,23 @@ describe("siteping resolve and reopen", () => {
     }
   });
 
+  it("reply to each on its own, with --from", async () => {
+    writeFileSync(path, JSON.stringify([feedback(), feedback({ id: "f2" })]));
+    const from = join(dir, "replies.json");
+    writeFileSync(from, JSON.stringify([{ id: "f1", message: "Darker now" }, { id: "f2" }]));
+    expect((await siteping("resolve", "--from", from, "--author", "Sam")).stdout).toBe("Resolved f1\nResolved f2\n");
+    const [first, second] = JSON.parse(readFileSync(path, "utf8"));
+    expect(first.comments).toMatchObject([{ body: "Darker now" }]);
+    expect(second).toMatchObject({ status: "resolved", comments: [] });
+
+    expect((await siteping("resolve", "f1", "--from", from)).stderr).toContain("ids, or --from");
+    expect((await siteping("resolve")).stderr).toContain("ids, or --from");
+    writeFileSync(from, "[{}]");
+    expect((await siteping("resolve", "--from", from)).stderr).toContain("id");
+  });
+
   it("change nothing when the reply is invalid", async () => {
-    expect((await siteping("resolve", "f1", "--message", "Hi")).stderr).toContain("--message needs --author");
+    expect((await siteping("resolve", "f1", "--message", "Hi")).stderr).toContain("A message needs --author");
     expect((await siteping("resolve", "f1", "--message", " ", "--author", "Sam")).stderr).toContain("is empty");
     expect(saved().status).toBe("open");
   });
