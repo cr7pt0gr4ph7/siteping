@@ -600,6 +600,7 @@ createSitepingHandler({
 ```
 
 - Return `context: null` to store none.
+- To record which commit each feedback is about, see the [customized SvelteKit example](https://github.com/siteping/siteping/tree/main/examples/sveltekit-customized#which-version-a-feedback-is-about): it asks git in development, and a build carries the commit it was made from.
 - Use `safeParse` rather than `parse`: a throw in `beforeCreate` answers `500`, which the widget retries.
 - Every store takes a `maxContextBytes`: 16 KiB of JSON by default. A larger context, or one nested more than 64 levels deep, answers `422` and nothing is stored.
 - Responses carry the stored context to everyone who may list. Withhold it with `presentFeedback: (feedback) => ({ ...feedback, context: null })`.
