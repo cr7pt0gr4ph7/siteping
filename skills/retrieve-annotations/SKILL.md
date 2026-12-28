@@ -30,7 +30,7 @@ npx -y @siteping/cli@latest list --store-url http://localhost:3000/api/siteping 
 |---|---|---|
 | See which pages have feedback | `urls` | `list_urls` |
 | List it, one line of message each (MCP: in full) | `list` | `list_feedback` |
-| Read many in full, with their replies | `report` | `feedback_report` |
+| Read many in full, with their replies (closed ones in a line, unless you name the ids) | `report [id...]` | `feedback_report` |
 | Read one: element, errors, replies | `show <id>` | `show_feedback` |
 | See what the reviewer saw | `screenshot <id> --output <file>` | `show_screenshot` |
 
@@ -86,6 +86,6 @@ When one agent records findings and another fixes them, the feedback itself is t
 
 **Reviewer**
 
-1. `report --author <your name>` shows your findings, the replies to the open ones included. Go by the ids you recorded, not by the name alone.
-2. Look at the page itself for each that is closed. `show <id>` has the reply.
+1. `report <id...>` with the ids you recorded shows each finding with its replies, closed or not. If you no longer have them, `report --author <your name>` finds them, but anyone can use that name.
+2. Look at the page itself for each that is closed: a reply that says "fixed" is not proof.
 3. `reopen --from` a file with what you still see for each that is not fixed. Say nothing about the rest.

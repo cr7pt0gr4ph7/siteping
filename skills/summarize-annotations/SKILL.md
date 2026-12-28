@@ -28,7 +28,7 @@ The report has the counts, every open feedback in full with its replies, by page
 
 - Take every number from the report's counts. Don't count by hand.
 - If it is long, write it to a temporary file and read that in parts, or go page by page (`urls` lists them). Never summarize a sample as if it were the whole. If you had to stop early, say how much you read.
-- Read the replies: they often settle or change the request. Closed feedback is cut to a line, without its replies: `show <id>` has the rest.
+- Read the replies: they often settle or change the request. Closed feedback is cut to a line, without its replies: `report <id...>` has the rest.
 - Where a message is unclear without its screenshot, look at it: `screenshot <id> --output <temporary file>`, or `show_screenshot`.
 
 ## 3. Write the summary
