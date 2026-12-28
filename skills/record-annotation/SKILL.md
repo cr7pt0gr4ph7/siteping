@@ -1,23 +1,25 @@
 ---
 name: record-annotation
-description: Record a Siteping annotation (a comment pinned to an element of a web page) from a browser Claude is driving, or with a Playwright script. Use when asked to annotate a page, leave or pin feedback on an element, or file UI review findings as Siteping feedback.
+description: Record a Siteping annotation (a comment pinned to an element of a web page) from a browser Claude is driving, or with the Siteping CLI and Playwright. Use when asked to annotate a page, leave or pin feedback on an element, or file UI review findings as Siteping feedback.
 ---
 
 # Record a Siteping annotation
 
-An annotation is a feedback (message and type) pinned to one element of a page. It goes where the project's reviewers and team see it, exactly like one a person sends.
+An annotation is a feedback (message and type) pinned to one element of a page. It goes where the project's reviewers and team see it, exactly like one a person sends. To reply to an existing feedback, use the `retrieve-annotations` skill instead.
 
 ## Before recording
 
 - **Recording writes to the project's real feedback store**, and may trigger webhooks or open tracker issues. On a local or staging site, go ahead with what was asked. On a live site, or when the user didn't ask for the feedback to be filed, say what you would record and where, and get their confirmation first.
 - **Author**: use the identity the page's widget is configured with. Otherwise ask the user which name and email to sign with. Never invent a person, nor sign as someone else.
 - One problem per annotation. Say what is wrong and what you expected, in the project's language.
+- Make it cheap to act on, as the reader may be an agent that starts from the code. Target the smallest element that shows the problem, preferably one with an id or a `data-feedback-anchor`. If you know the source, end the message with a line such as `Source: src/components/checkout.tsx:42`, unless clients read the feedback. Leave out what is recorded anyway: the page, the viewport, the element.
 - `type`: `bug` (broken), `change` (works, should differ), `question`, or `other`.
+- When filing several findings, list what is already there first (`retrieve-annotations`), so you don't repeat it.
 
 ## Choose the way
 
 1. **You are driving a browser** and can run scripts in the page: use the page API.
-2. Otherwise, **the project has Playwright**: use the script.
+2. Otherwise, **the project has Playwright**: use the CLI.
 
 ## Page API
 
@@ -44,40 +46,56 @@ Return a few fields, as above: a whole feedback can hold a large screenshot. Opt
 - the widget is hidden. It does not show in a production build without `forceShow: true`.
 - `@siteping/widget` is too old. Upgrade it.
 
-Otherwise use the script with `--endpoint`, which needs none of these.
+Otherwise use the CLI with `--inject`, which needs none of these.
 
-## Playwright script
+## CLI
 
-Run it from the project's directory, so it finds the project's Playwright and `@siteping/widget`. The script is `scripts/annotate.mjs` in this skill's directory.
-
-Through the page's own widget (`automation: true`):
+Run it from the project's directory, so it finds the project's Playwright and `@siteping/widget`. Through the page's own widget (`automation: true`):
 
 ```bash
-node <skill>/scripts/annotate.mjs --page http://localhost:3000/checkout \
+npx -y @siteping/cli@latest annotate --page http://localhost:3000/checkout \
   --target 'button[type=submit]' --type bug --message 'The button stays disabled.'
 ```
 
-On a page without the widget, or without `automation`, load a copy for this one submission:
+On a page without the widget, or without `automation`, `--inject` loads a copy for this one submission:
 
 ```bash
-node <skill>/scripts/annotate.mjs --page http://localhost:3000/checkout \
-  --endpoint /api/siteping --project my-project --author 'Alice' --email alice@example.com \
+npx -y @siteping/cli@latest annotate --page http://localhost:3000/checkout --inject \
+  --store-url http://localhost:3000/api/siteping --store-project my-project \
+  --author 'Alice' --email alice@example.com \
   --target 'button[type=submit]' --type bug --message 'The button stays disabled.'
 ```
 
-Take two things from the site's own widget config, or the feedback lands where nobody looks: `--project` must be its `projectName`, and if it sets `getPageScope`, go through the page's own widget instead, because the copy records the plain path as the page.
+Take both store options from the site's own widget config (`endpoint`, made absolute, and `projectName`), or the feedback lands where nobody looks. If that config sets `getPageScope`, go through the page's own widget instead: the copy records the plain path as the page.
+
+**Several findings** go in one call, which visits each page once. Write them to a temporary JSON file, and pass it with `--from` instead of `--target` and `--message`:
+
+```json
+[
+  { "page": "/checkout", "target": "#pay", "type": "bug", "message": "The button stays disabled." },
+  { "page": "/checkout", "target": "nav", "viewport": "390x844", "message": "The menu covers the logo." }
+]
+```
+
+```bash
+npx -y @siteping/cli@latest annotate --page http://localhost:3000 --from findings.json
+```
+
+`page` is relative to `--page`, `type` and `viewport` default to the options, and a finding that fails doesn't stop the others: record only those again. Keep findings on the same page and viewport next to each other.
 
 `--message -` reads a long message from stdin. `--help` lists the rest: region, screenshot, viewport, login state.
 
-If the server answers 401, it doesn't accept public submissions: `SITEPING_API_KEY` must be set in the environment. Never print the key, nor put it in a page script or on the command line.
+If the server refuses the submission with a 401, it needs its API key: ask the user to run `npx @siteping/cli login` in their own terminal, or to set `SITEPING_STORE_API_KEY`. Never ask for the key in the conversation, print it, or put it in a page script or on the command line.
 
 ## Errors
 
-A rejected call recorded nothing, except possibly after a `NETWORK` or `TIMEOUT` error: check with the `retrieve-annotations` skill before retrying, or you may file a duplicate. Fix a `VALIDATION` error's cause instead of retrying:
+A rejected call recorded nothing, except possibly after a network error or a timeout while sending: list before retrying, or you may file a duplicate. Fix the cause of the others instead of retrying:
 
 - "matches N elements": make the selector more specific. Don't settle for the first match.
-- "not rendered": the element is hidden. Open the menu, tab or dialog that holds it first (with the page API; the script can't interact with the page).
+- "not rendered": the element is hidden. Open the menu, tab or dialog that holds it first (with the page API; the CLI can't interact with the page).
 
 ## Afterwards
 
-Report the id, the page and the element. If `cssSelector` is not the element you meant, say so. Only the project's team can delete a feedback, so don't record test feedback to try things out.
+To check later what was done about your findings, see "Between a reviewer and an implementer" in the `retrieve-annotations` skill.
+
+Report the id, the page and the element. If `cssSelector` is not the element you meant, say so. The CLI can't delete a feedback, so don't record test feedback to try things out.

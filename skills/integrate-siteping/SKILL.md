@@ -60,17 +60,34 @@ Follow the repository's conventions for files, imports and styles.
 - React: call `useSiteping({ endpoint, projectName })` from `@siteping/widget/react` once, in a client component mounted in the root layout. Elsewhere: `initSiteping` in client-only code, and `destroy()` on teardown.
 - **Never put the API key in the widget's config**: every visitor could read it and delete feedback.
 - `forceShow` should follow an explicit flag or hostname, not a bare `true` that reaches the live site by accident.
-- For the `record-annotation` skill, offer `automation`, limited to development and staging. It lets page scripts submit feedback.
+- Offer `automation: true`, limited to development and staging, if an assistant or a script should record feedback in the page. While it is on, any script on the page can submit feedback.
 - A strict Content Security Policy needs [these directives](https://siteping.dev/docs/widget/script-tag#content-security-policy). An endpoint on another origin needs `allowedOrigins`.
 
 **Inbox**, if wanted: `<SitepingInbox />` from `@siteping/dashboard`, on a page behind the app's own login. See [Dashboard](https://siteping.dev/docs/dashboard) for how it authenticates.
+
+**Assistants**, if the user wants theirs to work with the feedback: `siteping mcp` is an MCP server. For Claude Code, in `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "siteping": {
+      "command": "npx",
+      "args": ["-y", "@siteping/cli", "mcp", "--store-url", "https://example.com/api/siteping", "--store-project", "my-project"]
+    }
+  }
+}
+```
+
+The key doesn't go in this file: each person runs `npx @siteping/cli login` once, or sets `SITEPING_STORE_API_KEY`. Add `--read-only` when anyone can leave feedback on the site.
 
 ## 5. Check that it works
 
 Run the project's type check, linter, tests and build. Then, with the dev server running:
 
-1. `npx @siteping/cli doctor --url http://localhost:3000 --endpoint /api/siteping` answers. Pass both options, or it prompts.
-2. In a browser, if you can drive one: the button shows, a test feedback sends, and its pin is back after a reload. Use the local database only, and delete the test feedback afterwards.
+1. `npx @siteping/cli doctor --url http://localhost:3000 --endpoint /api/siteping` answers. Pass both options, or it prompts, and `--api-key "$SITEPING_API_KEY"` if reading needs the key.
+2. The widget records, on the local database only. In a browser you can drive, the button shows, a test feedback sends, and its pin is back after a reload if `GET` is public. Without one, and if the project has Playwright, `npx @siteping/cli annotate --help` records from the command line.
+3. `npx @siteping/cli list --store-url http://localhost:3000/api/siteping --store-project <projectName>` shows the test feedback. If reading needs the key, pass it in `SITEPING_STORE_API_KEY`.
+4. Delete the test feedback from the widget's panel or the local database. The CLI can't.
 
 If you couldn't run a step, say which.
 
