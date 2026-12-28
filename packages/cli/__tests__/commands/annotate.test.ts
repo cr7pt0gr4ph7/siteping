@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const review = (...args: string[]) => run(addAnnotateCommand, "annotate", ...args);
 const annotate = (...args: string[]) =>
   run(addAnnotateCommand, "annotate", "--page", "http://localhost/", "--target", "h1", "--message", "Hi", ...args);
 const signed = ["--author", "Sam", "--email", "sam@example.com"];
@@ -42,5 +43,21 @@ describe("siteping annotate", () => {
     [["--inject", ...store, ...signed, "--widget", "missing.js"], "Could not read the widget"],
   ])("refuses %j", async (args, reason) => {
     expect(await annotate(...args)).toMatchObject({ code: 1, stdout: "", stderr: expect.stringContaining(reason) });
+  });
+
+  it.each([
+    [[{ target: "h1" }], "message"],
+    [[], ">=1"],
+    [[{ target: "h1", message: "Hi" }], "Finding 1 has no page"],
+    [[{ target: "h1", message: "Hi", page: "http://localhost/", viewport: "wide" }], "Finding 1: Expected a size"],
+    [[{ target: "h1", message: "Hi", page: "http://localhost/", author: "Bob" }], "Unrecognized key"],
+  ])("refuses the findings %j", async (findings, reason) => {
+    writeFileSync("findings.json", JSON.stringify(findings));
+    expect(await review("--from", "findings.json")).toMatchObject({ code: 1, stderr: expect.stringContaining(reason) });
+  });
+
+  it("wants one finding or a file of them", async () => {
+    expect((await review("--page", "http://localhost/")).stderr).toContain("or --from");
+    expect((await annotate("--from", "findings.json")).stderr).toContain("--from replaces");
   });
 });

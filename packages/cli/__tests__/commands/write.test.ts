@@ -29,8 +29,31 @@ describe("siteping resolve and reopen", () => {
     expect(await siteping("resolve", "f1")).toEqual({ code: 0, stdout: "Resolved f1\n", stderr: "" });
     expect(saved()).toMatchObject({ status: "resolved", resolvedAt: expect.any(String) });
     const { stdout } = await siteping("reopen", "f1", "--format", "json");
-    expect(JSON.parse(stdout)).toEqual(saved());
+    expect(JSON.parse(stdout)).toEqual([saved()]);
+    expect((await siteping("start", "f1")).stdout).toBe("Started f1\n");
+    expect(saved()).toMatchObject({ status: "in_progress", resolvedAt: null });
+    await siteping("reopen", "f1");
     expect(saved()).toMatchObject({ status: "open", resolvedAt: null });
+  });
+
+  it("change several at once, with a reply, past one that fails", async () => {
+    writeFileSync(path, JSON.stringify([feedback(), feedback({ id: "f2" })]));
+    const reply = ["--message", "Live now", "--author", "Sam"];
+    expect(await siteping("resolve", "f1", "nope", "f2", "f1", ...reply)).toEqual({
+      code: 1,
+      stdout: "Resolved f1\nResolved f2\n",
+      stderr: `error: No feedback nope in ${path}\n`,
+    });
+    for (const { status, comments } of JSON.parse(readFileSync(path, "utf8"))) {
+      expect(status).toBe("resolved");
+      expect(comments).toEqual([expect.objectContaining({ body: "Live now", authorName: "Sam", authorRole: "team" })]);
+    }
+  });
+
+  it("change nothing when the reply is invalid", async () => {
+    expect((await siteping("resolve", "f1", "--message", "Hi")).stderr).toContain("--message needs --author");
+    expect((await siteping("resolve", "f1", "--message", " ", "--author", "Sam")).stderr).toContain("is empty");
+    expect(saved().status).toBe("open");
   });
 
   it("fail on an unknown id", async () => {

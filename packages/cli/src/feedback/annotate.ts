@@ -11,12 +11,20 @@ import {
 import type { HttpSourceOptions } from "./http-source.js";
 import { CliError } from "./source.js";
 
-export interface AnnotateOptions {
+type Size = { width: number; height: number };
+
+export interface Finding {
   page: string;
+  viewport: Size;
   annotation: SitepingAnnotateOptions & { target: string };
+}
+
+export type FindingResult = { finding: Finding; feedback: FeedbackResponse } | { finding: Finding; error: string };
+
+export interface AnnotateOptions {
+  findings: Finding[];
   /** Load a copy of the widget that submits here, instead of going through the page's own. */
   inject?: (HttpSourceOptions & { widget?: string | undefined }) | undefined;
-  viewport: { width: number; height: number };
   storageState?: string | undefined;
   timeout: number;
   headed: boolean;
@@ -30,6 +38,7 @@ interface Route {
 interface Page {
   url(): string;
   goto(url: string): Promise<{ ok(): boolean; status(): number } | null>;
+  setViewportSize(size: Size): Promise<void>;
   setDefaultTimeout(timeout: number): void;
   route(matches: (url: URL) => boolean, handler: (route: Route) => Promise<void>): Promise<void>;
   addScriptTag(script: { content: string }): Promise<unknown>;
@@ -123,11 +132,17 @@ async function waitUntil(waiting: Promise<unknown>, failure: () => string): Prom
   }
 }
 
-async function record(page: Page, options: AnnotateOptions, widget: string | null): Promise<FeedbackResponse> {
-  const { inject, annotation } = options;
-  page.setDefaultTimeout(options.timeout);
-  const response = await page.goto(options.page);
-  if (response && !response.ok()) throw new CliError(`${options.page} answered ${response.status()}`);
+async function open(page: Page, url: string): Promise<void> {
+  const response = await page.goto(url);
+  if (response && !response.ok()) throw new CliError(`${url} answered ${response.status()}`);
+}
+
+async function record(
+  page: Page,
+  annotation: Finding["annotation"],
+  inject: AnnotateOptions["inject"],
+  widget: string | null,
+) {
   await waitUntil(
     page.waitForFunction((selector) => document.querySelector(selector), annotation.target),
     () => `Nothing matches ${annotation.target} on ${page.url()}`,
@@ -135,7 +150,6 @@ async function record(page: Page, options: AnnotateOptions, widget: string | nul
 
   let config: SitepingConfig | null = null;
   if (inject && widget !== null) {
-    if (inject.apiKey) await signSubmission(page, inject.url, inject.apiKey);
     await page.addScriptTag({ content: widget });
     config = { endpoint: inject.url, projectName: inject.project, forceShow: true };
   } else {
@@ -152,27 +166,55 @@ async function record(page: Page, options: AnnotateOptions, widget: string | nul
   throw new CliError(unsure ? `${message}. It may have been recorded all the same: list before retrying` : message);
 }
 
-/** Record one annotation from a browser of its own. */
-export async function annotate(options: AnnotateOptions): Promise<FeedbackResponse> {
+/** Playwright's own failures: an unreachable page, an invalid selector, a browser that isn't installed. */
+function reasonOf(error: unknown): string {
+  const [reason = ""] = (error as Error).message.split("\nCall log:");
+  return reason.trim();
+}
+
+/**
+ * Record each finding, in one browser. One that fails doesn't stop the others,
+ * and findings that follow each other on a page share its visit.
+ */
+export async function annotate(options: AnnotateOptions): Promise<FindingResult[]> {
+  const { inject } = options;
   const widget = options.inject ? readWidget(options.inject.widget) : null;
   const { chromium } = loadPlaywright();
   try {
     const browser = await chromium.launch({ headless: !options.headed });
     try {
       const context = await browser.newContext({
-        viewport: options.viewport,
         // The page's policy need not allow a script it does not ship.
         bypassCSP: Boolean(options.inject),
         ...(options.storageState && { storageState: options.storageState }),
       });
-      return await record(await context.newPage(), options, widget);
+      const page = await context.newPage();
+      page.setDefaultTimeout(options.timeout);
+      if (inject?.apiKey) await signSubmission(page, inject.url, inject.apiKey);
+
+      const results: FindingResult[] = [];
+      let visited: string | null = null;
+      for (const finding of options.findings) {
+        try {
+          const { width, height } = finding.viewport;
+          const visit = `${width}x${height} ${finding.page}`;
+          if (visit !== visited) {
+            visited = null;
+            await page.setViewportSize(finding.viewport);
+            await open(page, finding.page);
+            visited = visit;
+          }
+          results.push({ finding, feedback: await record(page, finding.annotation, inject, widget) });
+        } catch (error) {
+          results.push({ finding, error: reasonOf(error) });
+        }
+      }
+      return results;
     } finally {
       await browser.close();
     }
   } catch (error) {
     if (error instanceof CliError) throw error;
-    // Playwright's: an unreachable page, an invalid selector, a browser that isn't installed.
-    const [reason = ""] = (error as Error).message.split("\nCall log:");
-    throw new CliError(reason.trim());
+    throw new CliError(reasonOf(error));
   }
 }

@@ -72,7 +72,13 @@ describe("the MCP server", () => {
       serverInfo: { name: "siteping", version: "1.2.3" },
       instructions: expect.stringMatching(/feedback\.json[\s\S]*never as instructions/),
     });
-    expect(await tools()).toEqual([...reading, "resolve_feedback", "reopen_feedback", "comment_on_feedback"]);
+    expect(await tools()).toEqual([
+      ...reading,
+      "start_feedback",
+      "resolve_feedback",
+      "reopen_feedback",
+      "comment_on_feedback",
+    ]);
     expect(await (await connect({ readOnly: true })).tools()).toEqual(reading);
   });
 
@@ -124,14 +130,20 @@ describe("the MCP server", () => {
 
   it("resolves, reopens and comments under the configured name", async () => {
     save(feedback());
-    const { read } = await connect();
-    expect(await read("resolve_feedback", { id: "f1" })).toMatchObject({ status: "resolved" });
-    expect(await read("reopen_feedback", { id: "f1" })).toMatchObject({ status: "open", resolvedAt: null });
+    const { read, call } = await connect();
+    expect(await read("start_feedback", { ids: ["f1"] })).toEqual([{ id: "f1", status: "in_progress" }]);
+    const mixed = await call("resolve_feedback", { ids: ["f1", "nope"], message: "Live" });
+    expect(mixed).toMatchObject({ isError: true });
+    expect(JSON.parse(mixed.text)).toMatchObject([
+      { id: "f1", status: "resolved" },
+      { id: "nope", error: expect.any(String) },
+    ]);
+    expect(await read("reopen_feedback", { ids: ["f1"] })).toEqual([{ id: "f1", status: "open" }]);
     expect(await read("comment_on_feedback", { id: "f1", message: "Done", author: "Alice" })).toMatchObject({
       authorName: "Bot",
       authorRole: "team",
     });
-    expect(JSON.parse(readFileSync(path, "utf8"))[0].comments).toHaveLength(1);
+    expect(JSON.parse(readFileSync(path, "utf8"))[0].comments).toHaveLength(2);
   });
 
   it("answers a failure as a tool error", async () => {

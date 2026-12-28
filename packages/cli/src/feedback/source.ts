@@ -63,3 +63,35 @@ export async function findFeedback(source: FeedbackSource, id: string): Promise<
   }
   throw notFound(id, source);
 }
+
+export type StatusResult =
+  | { id: string; feedback: FeedbackResponse; comment?: CommentResponse }
+  | { id: string; error: string };
+
+/**
+ * Change several feedbacks, and reply to each. One that fails doesn't stop the
+ * others. The status goes first: trying again repeats it harmlessly, not the reply.
+ */
+export async function changeStatus(
+  source: FeedbackSource,
+  ids: readonly string[],
+  status: FeedbackStatus,
+  reply?: CommentInput,
+): Promise<StatusResult[]> {
+  const results: StatusResult[] = [];
+  for (const id of new Set(ids)) {
+    let changed = false;
+    try {
+      const feedback = await source.setStatus(id, status);
+      changed = true;
+      results.push({ id, feedback, ...(reply && { comment: await source.addComment(id, reply) }) });
+    } catch (error) {
+      if (!(error instanceof CliError)) throw error;
+      results.push({
+        id,
+        error: changed ? `${id} is now ${status}, but the reply failed: ${error.message}` : error.message,
+      });
+    }
+  }
+  return results;
+}

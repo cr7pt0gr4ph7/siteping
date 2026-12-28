@@ -1,18 +1,21 @@
+import { readFileSync } from "node:fs";
 import { FEEDBACK_TYPES, type FeedbackResponse, type FeedbackType, type RectData } from "@siteping/core";
 import { type Command, InvalidArgumentError, Option } from "commander";
-import { type AnnotateOptions, annotate } from "../feedback/annotate.js";
+import * as z from "zod";
+import { type AnnotateOptions, annotate, type Finding } from "../feedback/annotate.js";
 import { toJson } from "../feedback/format.js";
 import { oneLine } from "../feedback/markdown.js";
 import { type GlobalOptions, requireHttpOptions, storeName } from "../feedback/options.js";
 import { CliError } from "../feedback/source.js";
-import { action } from "../utils/action.js";
+import { action, printError } from "../utils/action.js";
 import { readMessage } from "../utils/message.js";
 import { print } from "../utils/print.js";
 
 interface CommandOptions extends GlobalOptions {
-  page: string;
-  target: string;
-  message: string;
+  page?: string;
+  target?: string;
+  message?: string;
+  from?: string;
   type: FeedbackType;
   region?: RectData;
   author?: string;
@@ -20,7 +23,7 @@ interface CommandOptions extends GlobalOptions {
   screenshot?: true;
   inject?: true;
   widget?: string;
-  viewport: AnnotateOptions["viewport"];
+  viewport: Finding["viewport"];
   storageState?: string;
   timeout: number;
   headed?: true;
@@ -35,7 +38,7 @@ function parseRegion(value: string): RectData {
   return region;
 }
 
-function parseViewport(value: string): AnnotateOptions["viewport"] {
+function parseViewport(value: string): Finding["viewport"] {
   const [, width, height] = /^(\d+)x(\d+)$/.exec(value) ?? [];
   if (!width || !height) throw new InvalidArgumentError("Expected a size such as 1280x720.");
   return { width: Number(width), height: Number(height) };
@@ -46,26 +49,72 @@ function parseTimeout(value: string): number {
   return Number(value);
 }
 
+/** One entry of `--from`: the options that differ from one finding to the next. */
+const findingSchema = z.strictObject({
+  page: z.string().optional(),
+  target: z.string().min(1),
+  message: z.string().min(1),
+  type: z.enum(FEEDBACK_TYPES).optional(),
+  region: z.strictObject({ xPct: z.number(), yPct: z.number(), wPct: z.number(), hPct: z.number() }).optional(),
+  viewport: z.string().optional(),
+});
+
+function readFindings(path: string): z.infer<typeof findingSchema>[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(path === "-" ? readMessage(path) : readFileSync(path, "utf8"));
+  } catch (error) {
+    throw new CliError(`Could not read ${path}: ${(error as Error).message}`);
+  }
+  const { data: findings, error } = z.array(findingSchema).min(1).safeParse(data);
+  if (!findings) throw new CliError(`${path}: ${z.prettifyError(error)}`);
+  return findings;
+}
+
+function toFindings(options: CommandOptions): Finding[] {
+  const { page, target, message, from, type, region, author, email, screenshot, viewport } = options;
+  // An absent option keeps the widget's own default.
+  const shared = {
+    ...(author && email && { identity: { name: author, email } }),
+    ...(screenshot && { screenshot }),
+  };
+  if (!from) {
+    if (!page || !target || !message) throw new CliError("Pass --page, --target and --message, or --from");
+    const annotation = { target, message: readMessage(message), type, ...(region && { region }), ...shared };
+    return [{ page, viewport, annotation }];
+  }
+  if (target || message || region) throw new CliError("--from replaces --target, --message and --region");
+  return readFindings(from).map((finding, index) => {
+    const url = URL.parse(finding.page ?? page ?? "", page);
+    if (!url) throw new CliError(`Finding ${index + 1} has no page: give it a full URL, or a path with --page`);
+    try {
+      return {
+        page: url.href,
+        viewport: finding.viewport ? parseViewport(finding.viewport) : viewport,
+        annotation: {
+          target: finding.target,
+          message: finding.message,
+          type: finding.type ?? type,
+          ...(finding.region && { region: finding.region }),
+          ...shared,
+        },
+      };
+    } catch (error) {
+      throw new CliError(`Finding ${index + 1}: ${(error as Error).message}`);
+    }
+  });
+}
+
 function toAnnotateOptions(options: CommandOptions): AnnotateOptions {
-  const { page, target, message, type, region, author, email, screenshot, inject, widget } = options;
+  const { author, email, inject, widget } = options;
   if (!author !== !email) throw new CliError("--author and --email go together");
   if (widget && !inject) throw new CliError("--widget only applies with --inject");
   if (inject && !author) throw new CliError("--inject needs --author and --email");
   if (inject && storeName(options) === "file")
     throw new CliError("--inject needs an http store: a file has no endpoint");
   return {
-    page,
-    // An absent option keeps the widget's own default.
-    annotation: {
-      target,
-      message: readMessage(message),
-      type,
-      ...(region && { region }),
-      ...(author && email && { identity: { name: author, email } }),
-      ...(screenshot && { screenshot }),
-    },
+    findings: toFindings(options),
     inject: inject && { ...requireHttpOptions(options), widget },
-    viewport: options.viewport,
     storageState: options.storageState,
     timeout: options.timeout,
     headed: Boolean(options.headed),
@@ -81,10 +130,14 @@ function summarize({ id, projectName, url, type, status, message, annotations, s
 export function addAnnotateCommand(program: Command): void {
   program
     .command("annotate")
-    .description("Pin a new feedback to an element of a page, with the project's Playwright")
-    .requiredOption("--page <url>", "The page to open")
-    .requiredOption("--target <selector>", "CSS selector matching exactly one element")
-    .requiredOption("--message <text>", 'The feedback, or "-" to read it from stdin')
+    .description("Pin new feedback to elements of pages, with the project's Playwright")
+    .option("--page <url>", "The page to open")
+    .option("--target <selector>", "CSS selector matching exactly one element")
+    .option("--message <text>", 'The feedback, or "-" to read it from stdin')
+    .option(
+      "--from <file>",
+      'Record many: a JSON array of { target, message, type?, page?, viewport?, region? }, or "-"',
+    )
     .addOption(new Option("--type <type>", "Kind of feedback").choices(FEEDBACK_TYPES).default("other"))
     .option("--region <x,y,w,h>", "Part of the element to outline, as fractions of its box", parseRegion)
     .addOption(
@@ -108,16 +161,28 @@ export function addAnnotateCommand(program: Command): void {
     .action(
       action(async (command) => {
         const options = command.optsWithGlobals<CommandOptions>();
-        const feedback = summarize(await annotate(toAnnotateOptions(options)));
-        if (options.format === "json") return print(toJson(feedback));
-        const elements = feedback.elements.map(({ cssSelector }) => cssSelector).join(", ");
-        print(`Recorded ${oneLine(`${feedback.id} on ${feedback.url}, at ${elements}`)}`);
+        const results = await annotate(toAnnotateOptions(options));
+        for (const result of results) {
+          if ("error" in result) {
+            printError(options.from ? `${result.finding.annotation.target}: ${result.error}` : result.error);
+          } else if (options.format !== "json") {
+            const { id, url, elements } = summarize(result.feedback);
+            print(
+              `Recorded ${oneLine(`${id} on ${url}, at ${elements.map(({ cssSelector }) => cssSelector).join(", ")}`)}`,
+            );
+          }
+        }
+        if (options.format !== "json") return;
+        const recorded = results.flatMap((result) => ("feedback" in result ? [summarize(result.feedback)] : []));
+        if (options.from) print(toJson(recorded));
+        else if (recorded[0]) print(toJson(recorded[0]));
       }),
     )
     .addHelpText(
       "after",
       "\n  By default it goes through the page's own widget, which needs automation: true in its config." +
-        '\n\n  Example:\n    $ siteping annotate --page http://localhost:3000/checkout --target "button[type=submit]" \\' +
-        '\n        --type bug --message "Stays disabled"',
+        '\n\n  Examples:\n    $ siteping annotate --page http://localhost:3000/checkout --target "button[type=submit]" \\' +
+        '\n        --type bug --message "Stays disabled"' +
+        "\n    $ siteping annotate --page http://localhost:3000 --from findings.json",
     );
 }

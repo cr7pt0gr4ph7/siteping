@@ -57,6 +57,8 @@ describe("siteping list", () => {
     expect(await ids("--url", "pricing", "--message", "broken")).toEqual(["b"]);
     save(feedback({ id: "a" }), feedback({ id: "b", type: "question" }));
     expect(await ids("--type", "question")).toEqual(["b"]);
+    save(feedback({ id: "a" }), feedback({ id: "b", authorName: "Review agent" }));
+    expect(await ids("--author", "review")).toEqual(["b"]);
   });
 
   it("sorts by each key, then by the next ones", async () => {

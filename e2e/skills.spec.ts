@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type APIRequestContext, expect, type TestInfo, test } from "@playwright/test";
@@ -98,6 +99,27 @@ test.describe("siteping annotate", () => {
     const signed = await annotate([...args, ...copy, ...author], { SITEPING_STORE_API_KEY: "e2e-key" });
     expect(signed.stderr).toBe("");
     expect(await listFeedbacks(request, project)).toHaveLength(1);
+  });
+
+  test("records a review in one visit, past a finding it can't place", async ({ request }, testInfo) => {
+    const project = projectFor(testInfo);
+    const findings = [
+      { target: "#root", message: "First", type: "bug" },
+      { target: "body > *", message: "Ambiguous" },
+      { target: "#root", message: "Second", page: "/inbox?again", viewport: "390x844" },
+    ];
+    const file = testInfo.outputPath("findings.json");
+    writeFileSync(file, JSON.stringify(findings));
+    const args = ["--page", `${ORIGIN}/inbox`, "--from", file, ...inject("/api/siteping", project)];
+    const result = await annotate([...args, ...author]);
+
+    expect(result.ok).toBe(false);
+    expect(result.stderr).toMatch(/^error: body > \*: .*matches \d+ elements/);
+    expect(JSON.parse(result.stdout)).toMatchObject([{ message: "First" }, { message: "Second" }]);
+    expect(await listFeedbacks(request, project)).toMatchObject([
+      { message: "Second", viewport: "390x844", type: "other" },
+      { message: "First", viewport: "1280x720", type: "bug" },
+    ]);
   });
 
   test("records nothing it can't place, and says why", async ({ request }, testInfo) => {

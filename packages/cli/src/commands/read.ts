@@ -21,6 +21,7 @@ import { print } from "../utils/print.js";
 interface UrlOptions extends GlobalOptions {
   status: StatusFilter;
   type?: FeedbackType;
+  author?: string;
   url?: string;
   urlExact?: string;
   urlRegex?: RegExp;
@@ -56,6 +57,7 @@ function addFilterOptions(command: Command, status: StatusFilter = "open"): Comm
         .default(status),
     )
     .addOption(new Option("--type <type>", "Feedback of this type").choices(FEEDBACK_TYPES))
+    .option("--author <text>", "Author's name contains this, in any case")
     .option("--url <text>", "Page URL contains this, in any case")
     .option("--url-exact <url>", "Page URL is this")
     .option("--url-regex <pattern>", "Page URL matches this regular expression", parseRegex);
@@ -74,6 +76,7 @@ function select(
     { statuses: statusesOf(options.status) },
     (feedback: FeedbackResponse) =>
       (!options.type || feedback.type === options.type) &&
+      matchesText(feedback.authorName, { contains: options.author }) &&
       matchesText(feedback.url, url) &&
       matchesText(feedback.message, text),
   );

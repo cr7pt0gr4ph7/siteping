@@ -4,6 +4,7 @@ import {
   type CommentResponse,
   FEEDBACK_TYPES,
   type FeedbackResponse,
+  type FeedbackStatus,
   type FeedbackType,
 } from "@siteping/core";
 import * as z from "zod";
@@ -12,7 +13,15 @@ import { commentInput } from "./comment-input.js";
 import { awaitsReply, countUrls, matchesText, SORT_KEYS, sortFeedbacks } from "./filters.js";
 import { formatReport } from "./report.js";
 import { inlineScreenshot } from "./screenshot.js";
-import { collect, type FeedbackSource, findFeedback, STATUS_FILTERS, type StatusFilter, statusesOf } from "./source.js";
+import {
+  changeStatus,
+  collect,
+  type FeedbackSource,
+  findFeedback,
+  STATUS_FILTERS,
+  type StatusFilter,
+  statusesOf,
+} from "./source.js";
 
 export interface McpServerOptions {
   source: FeedbackSource;
@@ -71,6 +80,7 @@ const presentDetails = (feedback: FeedbackResponse) => ({
 export function createMcpServer({ source, version, readOnly, author }: McpServerOptions): McpServer {
   const server = new McpServer({ name: "siteping", version }, { instructions: instructions(source.label) });
 
+  const message = z.string().min(1).max(COMMENT_BODY_MAX_LENGTH);
   const id = z.string().min(1).describe("Feedback id");
   const filters = {
     status: z
@@ -78,19 +88,22 @@ export function createMcpServer({ source, version, readOnly, author }: McpServer
       .default("open")
       .describe("open includes in_progress, closed includes wont_fix (declined, not fixed)"),
     type: z.enum(FEEDBACK_TYPES).optional(),
+    author: z.string().optional().describe("Author's name contains this, in any case"),
     url: z.string().optional().describe("Page URL contains this, in any case"),
     urlExact: z.string().optional().describe("Page URL is this"),
   };
   interface Query {
     status: StatusFilter;
     type?: FeedbackType | undefined;
+    author?: string | undefined;
     url?: string | undefined;
     urlExact?: string | undefined;
   }
-  const select = ({ status, type, url, urlExact }: Query, message?: string) =>
+  const select = ({ status, type, author, url, urlExact }: Query, message?: string) =>
     collect(source, { statuses: statusesOf(status) }, (feedback) => {
       return (
         (!type || feedback.type === type) &&
+        matchesText(feedback.authorName, { contains: author }) &&
         matchesText(feedback.url, { contains: url, exact: urlExact }) &&
         matchesText(feedback.message, { contains: message })
       );
@@ -174,31 +187,37 @@ export function createMcpServer({ source, version, readOnly, author }: McpServer
 
   if (readOnly) return server;
 
-  server.registerTool(
-    "resolve_feedback",
-    {
-      description: "Mark a feedback as resolved. Its author can see it.",
-      inputSchema: z.object({ id }),
-      annotations: { readOnlyHint: false, destructiveHint: false },
-    },
-    async (query) => json(presentSummary(await source.setStatus(query.id, "resolved"))),
-  );
-
-  server.registerTool(
-    "reopen_feedback",
-    {
-      description: "Open a closed feedback again. Its author can see it.",
-      inputSchema: z.object({ id }),
-      annotations: { readOnlyHint: false, destructiveHint: false },
-    },
-    async (query) => json(presentSummary(await source.setStatus(query.id, "open"))),
-  );
+  const statusTool = (name: string, description: string, status: FeedbackStatus) =>
+    server.registerTool(
+      name,
+      {
+        description: `${description} With \`message\`, also replies that to each. Authors, often clients, can see both.`,
+        inputSchema: z.object({ ids: z.array(id).min(1).max(100), message: message.optional() }),
+        annotations: { readOnlyHint: false, destructiveHint: false },
+      },
+      async (query) => {
+        const reply =
+          query.message === undefined
+            ? undefined
+            : commentInput({ body: query.message, authorName: author, authorEmail: "" });
+        const results = await changeStatus(source, query.ids, status, reply);
+        return {
+          ...json(
+            results.map((result) => ("error" in result ? result : { id: result.id, status: result.feedback.status })),
+          ),
+          isError: results.some((result) => "error" in result),
+        };
+      },
+    );
+  statusTool("start_feedback", "Mark feedback as in progress, so that nobody else takes it.", "in_progress");
+  statusTool("resolve_feedback", "Mark feedback as resolved.", "resolved");
+  statusTool("reopen_feedback", "Open closed feedback again.", "open");
 
   server.registerTool(
     "comment_on_feedback",
     {
       description: `Reply to a feedback as the team, signed "${author}". Its author, often a client, can read it.`,
-      inputSchema: z.object({ id, message: z.string().min(1).max(COMMENT_BODY_MAX_LENGTH) }),
+      inputSchema: z.object({ id, message }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },
     async (query) => {
