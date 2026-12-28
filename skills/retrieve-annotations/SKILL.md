@@ -78,4 +78,4 @@ The reviewer, often a client, sees replies and status changes on the site, and a
 When one agent records findings and another fixes them, the feedback itself is the hand-over. Being asked to take one of these parts covers its replies and status changes, on a local or staging site.
 
 - **Implementer**: `report --status open`, `start` the ids you take, fix them, then `resolve` each with a `--message` that says what changed and where (`Fixed in src/nav.tsx:12`). If a finding is unclear or wrong, `comment` why and leave it open.
-- **Reviewer**: sign everything with the same name. `report --author <that name> --status resolved` lists what to check, and `--status open` what was answered instead. Look at the page itself. `reopen` what is not fixed, with a `--message` that says what you still see. Say nothing about the rest.
+- **Reviewer**: sign everything with the same name. `report --author <that name> --status closed` lists what to check, and `--status open` what was answered instead. Look at the page itself. `reopen` what is not fixed, with a `--message` that says what you still see. Say nothing about the rest.

@@ -50,7 +50,7 @@ Otherwise use the CLI with `--inject`, which needs none of these.
 
 ## CLI
 
-Run it from the project's directory, so it finds the project's Playwright and `@siteping/widget`. Through the page's own widget (`automation: true`):
+Run it from the package that depends on `@siteping/widget` (in a monorepo, usually the app's folder), so it finds the widget and the project's Playwright. Through the page's own widget (`automation: true`):
 
 ```bash
 npx -y @siteping/cli@latest annotate --page http://localhost:3000/checkout \

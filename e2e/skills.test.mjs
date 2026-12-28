@@ -30,6 +30,7 @@ describe.each(skills)("$name", ({ name, text }) => {
       expect(help).toContain(`Usage: siteping ${command}`);
       for (const [option] of rest.matchAll(/--[a-z-]+/g)) expect(help).toContain(`${option} `);
     }
+    for (const [, status] of text.matchAll(/--status ([a-z_]+)/g)) expect(["open", "closed", "all"]).toContain(status);
   });
 
   it("names only tools the MCP server has", () => {

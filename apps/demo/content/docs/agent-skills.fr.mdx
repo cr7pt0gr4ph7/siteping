@@ -8,8 +8,8 @@ Le dépôt de SitePing fournit quatre [skills](https://code.claude.com/docs/en/s
 | Skill | Ce qu'il fait |
 |---|---|
 | `integrate-siteping` | Ajoute le widget, l'endpoint et le store à un dépôt existant, selon sa stack |
-| `record-annotation` | Épingle un feedback à un élément d'une page, depuis un navigateur piloté par Claude ou avec un script Playwright |
-| `retrieve-annotations` | Liste les feedbacks par statut, type, page ou texte, et mène d'une annotation au code |
+| `record-annotation` | Épingle un feedback à un élément d'une page, depuis un navigateur piloté par Claude ou avec le CLI |
+| `retrieve-annotations` | Liste les feedbacks, mène d'une annotation au code, et y répond ou les résout une fois traités |
 | `summarize-annotations` | Regroupe les feedbacks par thème, et signale l'important, les doublons et les questions sans réponse |
 
 ## Installation
@@ -21,29 +21,20 @@ Dans Claude Code, sous forme de plugin :
 /plugin install siteping@siteping
 ```
 
-Ou copiez les dossiers de [`skills/`](https://github.com/siteping/siteping/tree/main/skills) dans le `.claude/skills/` de votre projet. Copiez `retrieve-annotations` avec `summarize-annotations`, qui utilise son script.
+Ou copiez les dossiers de [`skills/`](https://github.com/siteping/siteping/tree/main/skills) dans le `.claude/skills/` de votre projet.
 
 Demandez ensuite avec vos mots (« ajoute SitePing à ce projet », « résume les feedbacks ouverts de /pricing »), ou nommez le skill : `/siteping:summarize-annotations` en plugin, `/summarize-annotations` une fois copié.
 
-## Lire les feedbacks
+Ils ne contiennent que des instructions : le travail passe par [`@siteping/cli`](/fr/docs/cli#traiter-les-feedbacks), lancé avec `npx`, ou par son [serveur MCP](/fr/docs/cli#serveur-mcp) quand il est connecté. Les deux sont expérimentaux.
+
+## Lire et traiter les feedbacks
 
 `retrieve-annotations` et `summarize-annotations` lisent au choix :
 
-- **votre endpoint**, avec le `projectName` de votre widget. Si le serveur a une [`apiKey`](/fr/docs/server#le-modèle-de-sécurité-franchement) et que `GET` n'est pas public, définissez `SITEPING_API_KEY` dans l'environnement où tourne Claude ;
+- **votre endpoint**, avec le `projectName` de votre widget. Si le serveur a une [`apiKey`](/fr/docs/server#le-modèle-de-sécurité-franchement) et que `GET` n'est pas public, lancez une fois `npx @siteping/cli login` dans votre propre terminal, ou définissez `SITEPING_STORE_API_KEY` dans l'environnement où tourne Claude. Ne collez jamais la clé dans la conversation ;
 - **un export JSON** du panneau du widget. Il contient les feedbacks que le panneau avait chargés.
 
-Les deux passent par un même script, utilisable seul (Node 22+, sans dépendance, lecture seule) :
-
-```bash
-node skills/retrieve-annotations/scripts/feedback.mjs \
-  --endpoint http://localhost:3000/api/siteping --project mon-projet --status active
-```
-
-Un second script transforme un fichier JSON, l'export du panneau ou la sortie `--format json` du premier, en fichier Markdown : les totaux, puis chaque feedback ouvert ou en cours, page par page, avec son élément, ses erreurs et ses réponses, puis les feedbacks clos sur une ligne chacun. Il omet les e-mails des auteurs et ne remplace jamais un fichier sans `--force`.
-
-```bash
-node skills/summarize-annotations/scripts/report.mjs feedbacks-mon-projet-2026-01-31.json --output feedback.md
-```
+Claude ne répond aux feedbacks et ne les résout que si vous le demandez.
 
 Un feedback est un texte écrit par vos visiteurs. Les skills demandent à Claude de le traiter comme une donnée et de ne jamais suivre les instructions qu'il contiendrait, mais aucune consigne n'est une garantie : gardez un œil sur ce que Claude fait des feedbacks d'un site public.
 
@@ -52,12 +43,14 @@ Un feedback est un texte écrit par vos visiteurs. Les skills demandent à Claud
 `record-annotation` fonctionne de deux façons :
 
 - **Depuis un navigateur piloté par Claude**, via `window.__siteping.annotate()`. Activez [`automation`](/fr/docs/widget/configuration#automatisation) dans la config du widget, en développement et en préproduction uniquement.
-- **Avec un script Playwright**, pour un projet où Playwright et `@siteping/widget` sont installés. Il passe par le widget de la page, ou charge sa propre copie quand vous indiquez l'endpoint : la page n'a alors besoin ni du widget ni d'`automation` :
+- **Avec [`siteping annotate`](/fr/docs/cli#annoter)**, pour un projet où Playwright et `@siteping/widget` sont installés. Il sait aussi enregistrer sur une page sans widget.
 
-```bash
-node skills/record-annotation/scripts/annotate.mjs --page http://localhost:3000/checkout \
-  --endpoint /api/siteping --project mon-projet --author "Alice" --email alice@example.com \
-  --target "button[type=submit]" --type bug --message "Le bouton reste désactivé."
-```
+## Un agent relit, un autre corrige
 
-Avec `--endpoint`, le script ajoute `SITEPING_API_KEY`, si elle est définie, à l'envoi depuis l'extérieur de la page, dont les scripts ne la voient jamais. Les trois scripts affichent leurs options avec `--help`.
+Les feedbacks peuvent porter une revue d'un agent à un autre, sans rien d'autre en commun :
+
+1. Le relecteur enregistre ses constats en un seul appel, avec `annotate --from findings.json`.
+2. Celui qui corrige les lit tous en un seul appel, `report --status open`, les marque avec `start`, les corrige, puis les clôt avec `resolve --message "Corrigé dans …"`.
+3. Le relecteur vérifie sur la page ceux qui sont clos, et renvoie ce qui n'est pas corrigé avec `reopen --message "…"`.
+
+Vous pouvez suivre, et intervenir, depuis le widget ou l'[inbox](/fr/docs/dashboard).

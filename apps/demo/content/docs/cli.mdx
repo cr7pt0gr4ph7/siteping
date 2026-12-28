@@ -98,9 +98,12 @@ npx @siteping/cli resolve <feedback-id>
 | `logout` | Deletes the saved login |
 | `list` | Lists feedback, newest first |
 | `urls` | Lists the pages with feedback, and how many each has |
+| `report` | Prints the feedback as one [Markdown document](#report) |
 | `show <feedback-id>` | Shows a feedback: message, page, elements, errors, comments |
 | `thread <feedback-id>` | Shows its comments alone |
-| `resolve <feedback-id>`, `reopen <feedback-id>` | Changes its status to `resolved` or `open` |
+| `screenshot <feedback-id>` | Saves its screenshot, to `--output` or `<feedback-id>.jpg` |
+| `annotate` | [Records new feedback](#annotate), with your project's Playwright |
+| `start <feedback-id...>`, `resolve <feedback-id...>`, `reopen <feedback-id...>` | Change the status to `in_progress`, `resolved` or `open` |
 | `comment <feedback-id>` | Replies as the team; the author can read the reply in the widget |
 | `mcp` | Starts an [MCP server](#mcp-server) |
 
@@ -121,14 +124,16 @@ These options work with every command above, before or after its name. Each has 
 
 `login` saves its answers in `~/.config/siteping/credentials.json` (`$XDG_CONFIG_HOME` or, on Windows, `%APPDATA%` moves it), readable by you alone. The key is stored as plain text, and only ever sent to the URL it was saved with. In CI, skip `login` and set the variables.
 
-With `file`, `resolve`, `reopen` and `comment` change the file itself, not the site it was exported from.
+With `file`, `start`, `resolve`, `reopen` and `comment` change the file itself, not the site it was exported from.
 
 ### Filter and sort
 
 | Option | Commands | Purpose |
 |---|---|---|
-| `--status open\|closed\|all` | `list`, `urls` | Default: `open`, which includes `in_progress`. `closed` includes `wont_fix` |
-| `--url`, `--url-exact`, `--url-regex` | `list`, `urls` | Page URL contains (in any case), equals, or matches |
+| `--status open\|closed\|all` | `list`, `urls`, `report` | Default: `open`, which includes `in_progress`, and `all` for `report`. `closed` includes `wont_fix` |
+| `--type question\|change\|bug\|other` | `list`, `urls`, `report` | Type |
+| `--author` | `list`, `urls`, `report` | Author's name contains (in any case) |
+| `--url`, `--url-exact`, `--url-regex` | `list`, `urls`, `report` | Page URL contains (in any case), equals, or matches |
 | `--message`, `--message-regex` | `list` | First message contains (in any case), or matches |
 | `--sort-by <keys>` | `list` | Comma-separated: `created` (default), `updated`, `resolved`, `comments`, `author`, `url` |
 
@@ -139,9 +144,46 @@ npx @siteping/cli list --status all --url-regex '^/blog/' --sort-by url,comments
 npx @siteping/cli list --status all --format json > feedback.json
 ```
 
+### Report
+
+`report` prints counts, then each open or in-progress feedback by page, with its elements, errors and replies, then the closed ones in a line each. It leaves author emails out. It is always Markdown.
+
+```bash
+npx @siteping/cli report > feedback.md
+npx @siteping/cli report --status open --url /pricing
+```
+
+### Annotate
+
+`annotate` opens a page in the Playwright your project has installed, and pins a feedback to the element `--target` selects, which must match exactly one. Run it from the package that depends on `@siteping/widget`.
+
+```bash
+npx @siteping/cli annotate --page http://localhost:3000/checkout \
+  --target "button[type=submit]" --type bug --message "The button stays disabled."
+```
+
+It goes through the page's own widget, which needs [`automation: true`](/docs/widget/configuration#automation). With `--inject`, it loads a copy of the widget that submits to `--store-url` and `--store-project`, so the page needs neither; sign with `--author` and `--email`. An API key is added from outside the page, whose scripts never see it.
+
+To record a whole review in one browser, pass a JSON file with `--from` (or `-` for stdin). `target` and `message` are required, `page` is relative to `--page`, and `type`, `viewport` and `region` are optional. A finding that fails is reported on stderr and doesn't stop the others.
+
+```json
+[
+  { "page": "/checkout", "target": "#pay", "type": "bug", "message": "The button stays disabled." },
+  { "page": "/", "target": "nav", "viewport": "390x844", "message": "The menu covers the logo." }
+]
+```
+
+`npx @siteping/cli annotate --help` lists the other options, such as `--screenshot` and `--storage-state` for pages behind a login.
+
 ### Comment
 
 `--message` is required, and `--message -` reads it from stdin. Sign with `--author` (or `SITEPING_AUTHOR`) and, if you like, `--email` (or `SITEPING_AUTHOR_EMAIL`). The server records a reply as the team's only when it accepts your API key for it; otherwise the command warns that it was posted as the client's.
+
+`start`, `resolve` and `reopen` take the same options, to reply to each feedback as they change its status:
+
+```bash
+npx @siteping/cli resolve <feedback-id> <feedback-id> --author Sam --message "Fixed, live tomorrow"
+```
 
 ### MCP server
 
@@ -151,7 +193,20 @@ npx @siteping/cli list --status all --format json > feedback.json
 claude mcp add siteping -- npx -y @siteping/cli mcp
 ```
 
-It offers `list_feedback`, `list_urls`, `show_feedback`, `show_thread`, `resolve_feedback`, `reopen_feedback` and `comment_on_feedback`. With `--read-only`, it leaves out the last three. Comments are signed "Assistant", or the name in `--author`: the assistant can't choose it. Email addresses and inline screenshots are left out of what it reads.
+To share it with your team, put it in the project's `.mcp.json`, which holds no key: each person runs `login`, or sets `SITEPING_STORE_API_KEY`.
+
+```json
+{
+  "mcpServers": {
+    "siteping": {
+      "command": "npx",
+      "args": ["-y", "@siteping/cli", "mcp", "--store-url", "https://example.com/api/siteping", "--store-project", "my-project"]
+    }
+  }
+}
+```
+
+It offers `list_feedback`, `list_urls`, `report_feedback`, `show_feedback`, `show_thread` and `show_screenshot`, and, without `--read-only`, `start_feedback`, `resolve_feedback`, `reopen_feedback` and `comment_on_feedback`. Comments are signed "Assistant", or the name in `--author`: the assistant can't choose it. Email addresses are left out of what it reads, and `show_screenshot` alone returns a screenshot.
 
 > **Feedback is text written by your visitors.** The server tells the assistant to treat it as data, but a crafted message can still try to steer it. Use `--read-only`, or approve the writing tools call by call, when anyone can leave feedback.
 
