@@ -17,6 +17,7 @@ npx -y @siteping/cli@latest report --store-url http://localhost:3000/api/sitepin
 
 - Always pass both options: a saved login may be another project's.
 - "needs an API key": ask the user to run `npx @siteping/cli login` in their own terminal, or to set `SITEPING_STORE_API_KEY`. Never ask for the key in the conversation.
+- If the code has several projects, take the one of the pages the user means, and mention the others. One with a `store` instead of an `endpoint` keeps feedback in the reviewer's browser: ask for an export.
 - An export holds only what the panel had loaded: say so.
 
 The report has the counts, every open feedback in full with its replies, by page, and the closed ones in a line each. Narrow it (`--status open`, `--url /pricing`, `--type bug`) when the user asks about less.
@@ -27,7 +28,7 @@ The report has the counts, every open feedback in full with its replies, by page
 
 - Take every number from the report's counts. Don't count by hand.
 - If it is long, write it to a temporary file and read that in parts, or go page by page (`urls` lists them). Never summarize a sample as if it were the whole. If you had to stop early, say how much you read.
-- Read the replies: they often settle or change the request.
+- Read the replies: they often settle or change the request. Closed feedback is cut to a line, without its replies: `show <id>` has the rest.
 - Where a message is unclear without its screenshot, look at it: `screenshot <id> --output <temporary file>`, or `show_screenshot`.
 
 ## 3. Write the summary
@@ -36,8 +37,8 @@ Lead with what the user should do next. Leave out sections with nothing in them.
 
 1. **Overview**, one or two sentences: how many, how many still open or in progress, which pages and what dominates.
 2. **Themes**, most important first. A theme is one underlying problem, even across pages: "Checkout button unusable on phones", not "Bugs". For each: what reviewers say, where, how many, and the feedback ids.
-3. **Waiting for an answer**: what the report marks "awaiting a reply".
-4. **Worth a look**: likely duplicates, contradicting requests, feedback in progress for weeks, open feedback that a reply says is fixed.
+3. **Waiting for an answer**: what the report marks "awaiting a reply", which means that the last word is not the team's. Leave out those where it asks the reporter something.
+4. **Worth a look**: likely duplicates, contradicting requests, feedback in progress for weeks, open feedback that asks for nothing, open feedback that a reply says is fixed.
 
 Rank by impact (blocked visitors first, then wrong content, then appearance) and by how many people report it. Say that the ranking is your judgment.
 
