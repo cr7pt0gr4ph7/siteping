@@ -42,6 +42,11 @@ function makeFeedback(overrides: Partial<FeedbackResponse> = {}): FeedbackRespon
 }
 
 describe("feedback export conversion", () => {
+  it("writes the tags in one cell", () => {
+    const csv = feedbacksToCsv([{ ...makeFeedback(), tags: ["header", "ui"] }]);
+    expect(csv.split("\n")[1]).toMatch(/,#header #ui$/);
+  });
+
   it("serializes CSV headers, ordered fields, empty nullable values, and escaped special characters", () => {
     const csv = feedbacksToCsv([
       makeFeedback({
@@ -60,15 +65,17 @@ describe("feedback export conversion", () => {
     ]);
 
     expect(csv).toMatchInlineSnapshot(`
-      "id,type,status,message,url,authorName,authorEmail,createdAt,resolvedAt,viewport
+      "id,type,status,message,url,authorName,authorEmail,createdAt,resolvedAt,viewport,tags
       fb-quoted,bug,open,"Quote ""inside"", comma, and
-      newline",https://example.com/dashboard,"Sam, QA",,2026-04-30T12:00:00.000Z,2026-05-01T00:00:00.000Z,1440x900
-      fb-empty,bug,open,Simple message,https://example.com/export,Ava Tester,ava@example.com,2026-04-30T12:00:00.000Z,,1440x900"
+      newline",https://example.com/dashboard,"Sam, QA",,2026-04-30T12:00:00.000Z,2026-05-01T00:00:00.000Z,1440x900,
+      fb-empty,bug,open,Simple message,https://example.com/export,Ava Tester,ava@example.com,2026-04-30T12:00:00.000Z,,1440x900,"
     `);
   });
 
   it("returns only the header row when there are no feedbacks", () => {
-    expect(feedbacksToCsv([])).toBe("id,type,status,message,url,authorName,authorEmail,createdAt,resolvedAt,viewport");
+    expect(feedbacksToCsv([])).toBe(
+      "id,type,status,message,url,authorName,authorEmail,createdAt,resolvedAt,viewport,tags",
+    );
   });
 
   it("exports the new statuses (in_progress, wont_fix) verbatim in CSV", () => {

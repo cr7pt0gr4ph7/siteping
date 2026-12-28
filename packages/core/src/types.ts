@@ -683,6 +683,11 @@ export interface FeedbackCreateInput {
    * `FeedbackRecord.diagnostics` so reviewers can replay the context.
    */
   diagnostics?: DiagnosticsSnapshot | null | undefined;
+  /**
+   * Custom tags, without their `#`, normalized (`normalizeTags`). Only passed
+   * to a store that implements `updateFeedbackTags`.
+   */
+  tags?: string[] | undefined;
 }
 
 /** Input for a single annotation when creating a feedback. */
@@ -817,6 +822,12 @@ export interface FeedbackRecord {
    * diagnostics weren't enabled on the widget side.
    */
   diagnostics: DiagnosticsSnapshot | null;
+  /**
+   * Custom tags, without their `#`. A store without
+   * `SitepingStore.updateFeedbackTags` leaves it out; absent and `null` both
+   * read as no tags.
+   */
+  tags?: string[] | null | undefined;
 }
 
 /** A persisted annotation record returned by the store. */
@@ -1145,6 +1156,17 @@ export interface SitepingStore {
   findByClientId(clientId: string): Promise<FeedbackRecord | null>;
   /** Update status/resolvedAt. Throws `StoreNotFoundError` if `id` does not exist, `StorePersistenceError` when the write cannot be persisted. */
   updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+  /**
+   * Optional — replace every tag of feedback `id` with `tags` (`[]` clears
+   * them) and return the record, its `updatedAt` bumped. `tags` comes
+   * normalized. Throws `StoreNotFoundError` if `id` does not exist,
+   * `StorePersistenceError` when the write cannot be persisted.
+   *
+   * A store that implements it also keeps `FeedbackCreateInput.tags` and
+   * returns them on `FeedbackRecord.tags`. For a store without it, HTTP
+   * handlers leave the `#tags` in the message and answer tag edits with 501.
+   */
+  updateFeedbackTags?(id: string, tags: string[]): Promise<FeedbackRecord>;
   /** Delete a single record. Throws `StoreNotFoundError` if `id` does not exist, `StorePersistenceError` when the write cannot be persisted. */
   deleteFeedback(id: string): Promise<void>;
   /** Bulk delete all feedbacks for a project. No-op (not error) if none exist. Throws `StorePersistenceError` when the write cannot be persisted. */
@@ -1249,6 +1271,12 @@ export interface FeedbackPayload {
    * captured at submit time when `captureDiagnostics` is enabled.
    */
   diagnostics?: DiagnosticsSnapshot | null | undefined;
+  /**
+   * The `#tags` written in `message`, without their `#`. `message` is sent
+   * as typed: the server drops the tags closing it once they are recorded
+   * here, so one that keeps no tags loses no text.
+   */
+  tags?: string[] | undefined;
 }
 
 /** Single source of truth for console diagnostic severity levels. */
@@ -1413,7 +1441,7 @@ export type FeedbackResponse = Prettify<
  * enforces every one of them.
  */
 export interface FeedbackPermissions {
-  /** Change its status: resolve, reopen, … */
+  /** Change its status (resolve, reopen, …) or its tags. */
   canChangeStatus: boolean;
   /** Delete it. */
   canDelete: boolean;
@@ -1472,8 +1500,9 @@ export type CommentResponse = Prettify<
  * those sets are closed for a whole major (see the versioning policy). A
  * server that predates it sends none: read that as 0. The OpenAPI document
  * shipped as `@siteping/server/openapi.json` describes this version.
+ * Version 2 added feedback tags.
  */
-export const SITEPING_PROTOCOL_VERSION = 1;
+export const SITEPING_PROTOCOL_VERSION = 2;
 
 /** What the store behind an endpoint supports — advertised on every list response. */
 export interface SitepingCapabilities {
@@ -1485,6 +1514,11 @@ export interface SitepingCapabilities {
    * leaves it out.
    */
   deleteComments?: boolean | undefined;
+  /**
+   * Whether feedbacks keep tags: the store implements `updateFeedbackTags`.
+   * Absent from servers that predate tags: read that as `false`.
+   */
+  tags?: boolean | undefined;
 }
 
 /** Paginated `FeedbackResponse` shape returned by the API. */

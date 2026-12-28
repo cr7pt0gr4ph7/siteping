@@ -1005,6 +1005,16 @@ describe("ApiClient", () => {
     });
   });
 
+  it("PATCHes the tags alone, leaving the status out", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ id: "fb-1", tags: ["ui"] }), { status: 200 }));
+
+    await expect(client.updateTags("fb-1", ["ui"])).resolves.toMatchObject({ tags: ["ui"] });
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(init?.method).toBe("PATCH");
+    expect(JSON.parse(init?.body as string)).toEqual({ id: "fb-1", projectName: "test", tags: ["ui"] });
+  });
+
   // -----------------------------------------------------------------------
   // addComment
   // -----------------------------------------------------------------------

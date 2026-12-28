@@ -83,6 +83,7 @@ export interface FeedbackCreateInput {
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -99,7 +100,8 @@ export interface FeedbackListPermissions {
 export interface FeedbackPatchInput {
     id: string;
     projectName: string;
-    status: FeedbackStatus;
+    status?: FeedbackStatus | undefined;
+    tags?: string[] | undefined;
 }
 
 export interface FeedbackPermissions {
@@ -124,6 +126,7 @@ export interface FeedbackRecord {
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
+    tags?: null | string[] | undefined;
     type: FeedbackType;
     updatedAt: Date;
     url: string;
@@ -176,7 +179,7 @@ export interface GetQueryInput {
     urlPattern?: string | undefined;
 }
 
-export const SITEPING_PROTOCOL_VERSION = 1;
+export const SITEPING_PROTOCOL_VERSION = 2;
 
 export interface ScreenshotRegion {
     hPct: number;
@@ -221,6 +224,7 @@ export interface SitepingAuthorizationContext<Principal> extends SitepingRequest
 export interface SitepingCapabilities {
     comments: boolean;
     deleteComments?: boolean | undefined;
+    tags?: boolean | undefined;
 }
 
 export type SitepingConfigErrorCode = "CONFIG_API_KEY_REQUIRED" | "CONFIG_MAX_BODY_BYTES_INVALID" | "CONFIG_OWNERSHIP_CHECK_MISSING" | "CONFIG_STORE_MISSING" | "CONFIG_WEBHOOK_TIMEOUT_INVALID";
@@ -300,6 +304,7 @@ export interface SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    updateFeedbackTags?(id: string, tags: string[]): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
 

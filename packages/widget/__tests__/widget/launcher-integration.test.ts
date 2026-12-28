@@ -241,6 +241,18 @@ describe("launcher — annotation:complete integration", () => {
       instance.destroy();
     });
 
+    it("sends the tags written in the message, and the message as typed", async () => {
+      mockSendFeedback.mockResolvedValue(makeFeedbackResponse());
+
+      const instance = launch(defaultConfig());
+      const message = "The #Header is off #bug";
+      capturedBus!.emit("annotation:complete", { ...makeAnnotationCompleteData(), message });
+      await vi.waitFor(() => expect(mockSendFeedback).toHaveBeenCalledOnce());
+
+      expect(mockSendFeedback.mock.calls[0]![0]).toMatchObject({ message, tags: ["header", "bug"] });
+      instance.destroy();
+    });
+
     it("passes screenshotDataUrl and screenshotRegion from annotation:complete into the payload", async () => {
       mockSendFeedback.mockResolvedValue(makeFeedbackResponse());
 

@@ -73,6 +73,7 @@ export const ja: Translations = {
   "popup.textareaAria": "フィードバック本文",
   "popup.submitHintMac": "⌘+Enter で送信",
   "popup.submitHintOther": "Ctrl+Enter で送信",
+  "popup.tagsHint": "#タグ と入力するとタグを追加できます",
   "popup.cancel": "キャンセル",
   "popup.submit": "送信",
 
@@ -164,6 +165,15 @@ export const ja: Translations = {
   "comments.error": "送信できませんでした。もう一度お試しください。",
   "comments.full": "このスレッドは上限に達しました。",
   "comments.team": "チーム",
+
+  // Custom tags (detail view)
+  "tags.title": "タグ",
+  "tags.placeholder": "タグを追加...",
+  "tags.add": "追加",
+  "tags.remove": "タグ「{tag}」を削除",
+  "tags.invalid": "使えるのは文字、数字、-、_ のみで、最大 {max} 文字です。",
+  "tags.full": "タグは最大 {max} 個です。",
+  "tags.error": "保存できませんでした。もう一度お試しください。",
 
   // Keyboard shortcuts overlay
   "shortcuts.title": "キーボードショートカット",

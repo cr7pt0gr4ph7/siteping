@@ -29,6 +29,7 @@ const CSV_COLUMNS = [
   "createdAt",
   "resolvedAt",
   "viewport",
+  "tags",
 ] as const;
 
 /**
@@ -57,7 +58,7 @@ export function feedbacksToCsv(feedbacks: FeedbackResponse[]): string {
   const header = CSV_COLUMNS.join(",");
   const rows = feedbacks.map((fb) =>
     CSV_COLUMNS.map((col) => {
-      const raw = fb[col];
+      const raw = col === "tags" ? fb.tags?.map((tag) => `#${tag}`).join(" ") : fb[col];
       return escapeCsvField(raw == null ? "" : String(raw));
     }).join(","),
   );

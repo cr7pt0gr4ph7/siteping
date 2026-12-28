@@ -152,6 +152,15 @@ Implémentez-la dès que votre store sert plus d'un projet. En son absence, les 
 
 `buildCommentRecord(data, { id, feedbackId })` construit l'enregistrement, et `createCollectionStore` implémente les trois méthodes quand vous passez `comments: true`. Passez-le dès que `load` rend le `createdAt` de chaque commentaire sous forme de `Date` — un backend JSON le ranime comme les dates de l'enregistrement. Les fils sont désactivés par défaut : un adapter snapshot écrit avant eux garde sa surface, et son format de stockage, quand le kit se met à jour.
 
+## Tags
+
+`updateFeedbackTags(id, tags)` est facultatif. Sans lui, votre store n'a pas de [tags](/fr/docs/tags) : le handler laisse chaque message tel que saisi et répond `501` à un changement de tags. Pour les prendre en charge :
+
+- Stockez `data.tags` dans `createFeedback` et renvoyez-le sur chaque enregistrement dans `tags` : un tableau, ou `null` quand il n'y en a pas.
+- `updateFeedbackTags` remplace toute la liste, met `updatedAt` à jour, renvoie l'enregistrement modifié et lève `StoreNotFoundError` sur un id inconnu. Les tags reçus sont déjà normalisés.
+
+`createCollectionStore` l'implémente quand vous passez `tags: true`. La suite de conformité le couvre dès que la méthode existe.
+
 ## La preuve : la suite de conformité
 
 La même suite que celle des adapters officiels. Pointez-la vers une factory qui renvoie un store neuf et vide, et elle exerce tout le contrat — environ 70 tests :

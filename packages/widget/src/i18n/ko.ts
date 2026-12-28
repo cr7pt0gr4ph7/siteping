@@ -73,6 +73,7 @@ export const ko: Translations = {
   "popup.textareaAria": "피드백 내용",
   "popup.submitHintMac": "⌘+Enter로 보내기",
   "popup.submitHintOther": "Ctrl+Enter로 보내기",
+  "popup.tagsHint": "#태그를 입력해 태그를 추가하세요",
   "popup.cancel": "취소",
   "popup.submit": "보내기",
 
@@ -164,6 +165,15 @@ export const ko: Translations = {
   "comments.error": "보내지 못했습니다. 다시 시도하세요.",
   "comments.full": "이 스레드에는 더 이상 답글을 달 수 없습니다.",
   "comments.team": "팀",
+
+  // Custom tags (detail view)
+  "tags.title": "태그",
+  "tags.placeholder": "태그 추가...",
+  "tags.add": "추가",
+  "tags.remove": "태그 {tag} 삭제",
+  "tags.invalid": "문자, 숫자, -, _만 최대 {max}자까지 쓸 수 있습니다.",
+  "tags.full": "태그는 최대 {max}개입니다.",
+  "tags.error": "저장하지 못했습니다. 다시 시도하세요.",
 
   // Keyboard shortcuts overlay
   "shortcuts.title": "키보드 단축키",

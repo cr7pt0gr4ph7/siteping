@@ -1,0 +1,52 @@
+---
+title: Tags
+description: Label a feedback with your own #tags, in the message as it is written or from the panel afterwards.
+---
+
+A feedback carries custom tags, such as `#header` or `#mobile`. The reviewer writes them in the message, and anyone who may triage the feedback adds or removes them later in the widget's panel.
+
+## In the feedback form
+
+Type `#` and a word anywhere in the message. The tags found so far show as chips under the field; deleting one from the text removes it.
+
+When the feedback is saved, the tags **closing** the message leave the recorded text, and those **inside** it stay:
+
+| Typed | Recorded message | Tags |
+|---|---|---|
+| `The logo is cropped #header #mobile` | `The logo is cropped` | `header`, `mobile` |
+| `The #header overlaps the menu` | `The #header overlaps the menu` | `header` |
+| `The #header overlaps the menu #mobile` | `The #header overlaps the menu` | `header`, `mobile` |
+| `#header #mobile` | `#header #mobile` | `header`, `mobile` |
+
+The last message holds nothing but tags: it is kept, since a feedback needs a message.
+
+- A tag holds letters (accents and any script included), digits, `-` and `_`, 50 characters at most. A feedback holds 20.
+- Tags are lowercased: `#Header` and `#header` are one tag.
+- In a message, a number (`#123`), a colour (`#ff6600`) and a URL's anchor (`/page#top`) are not tags. In the panel, you may add `123` as a tag.
+
+## In the panel
+
+Cards list their feedback's tags. In the detail view, the **Tags** section adds one with Enter, a space, a comma or the Add button (the `#` is optional) and removes one with its cross. Changing the tags never touches the message, and the other way round.
+
+The section is editable for whoever may change the feedback's status: it follows [`permissions.canChangeStatus`](/docs/server#what-each-requester-may-do) and the widget's `readOnly` option. In front of an `apiKey`, a visitor without the key reads the tags and cannot edit them. They can always write some in a new feedback.
+
+The [dashboard](/docs/dashboard) shows the tags in a feedback's drawer, read-only. The panel's CSV export has a `tags` column. The search looks at the message alone, so it no longer finds a tag that left the text.
+
+## Storage
+
+Tags need a store that keeps them, which the endpoint says with `capabilities.tags` on its lists. The memory and localStorage adapters need nothing.
+
+- **Prisma**: run `npx @siteping/cli sync`, then `npx prisma migrate dev` (or `db push`) and `npx prisma generate`. Until the generated client has the `tags` column, everything else keeps working.
+- **Drizzle**: generate and apply a migration **before** you deploy the new version: the store reads the `tags` column on every query.
+- **A store of your own**: implement `updateFeedbackTags`, see [Writing an adapter](/docs/adapters/writing-an-adapter#tags).
+
+Without support, the message is recorded as typed, tags included, so nothing is lost, and the panel offers no tag editor.
+
+## HTTP API
+
+Tags travel without their `#`, as `tags` on every feedback (`null` or `[]` when it has none).
+
+- **`POST`** takes an optional `tags` array. The server records it and drops from `message` the closing tags it lists. A client that sends no `tags` has its message stored untouched.
+- **`PATCH`** `{ id, projectName, tags }` replaces the whole list; `[]` clears it. `status` may go in the same request. An invalid tag answers `400`, a store without tags `501`.
+
+The `authorize` action is `update`, as for a status. A tag change runs the `onUpdated` hook and fires no webhook.

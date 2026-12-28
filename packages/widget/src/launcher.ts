@@ -1,6 +1,7 @@
 import {
   canonicalizeLocale,
   type DiagnosticsSnapshot,
+  extractTags,
   type FeedbackPayload,
   IDENTITY_FIELD_MAX_LENGTH,
   isClosedStatus,
@@ -629,10 +630,13 @@ export function launch(config: SitepingConfig): SitepingInstance {
         };
       }
 
+      const tags = extractTags(message);
       const payload: FeedbackPayload = {
         projectName: config.projectName,
         type,
+        // As typed: the backend drops the tags closing it, once it keeps them.
         message,
+        ...(tags.length > 0 && { tags }),
         url: scope.url,
         urlPattern: scope.urlPattern,
         viewport: `${window.innerWidth}x${window.innerHeight}`,

@@ -160,6 +160,18 @@ describe("SitepingInbox with a status or type outside the closed sets", () => {
   });
 });
 
+describe("SitepingInbox tags", () => {
+  it("lists a feedback's tags in its drawer", async () => {
+    renderInbox({}, [makeRecord({ id: "t1", tags: ["header", "ui"] })]);
+    const listbox = await ready();
+    fireEvent.keyDown(listbox, { key: "j" });
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    const drawer = await screen.findByRole("dialog", { name: /Feedback details/ });
+    expect(within(drawer).getByText("#header")).toBeTruthy();
+    expect(within(drawer).getByText("#ui")).toBeTruthy();
+  });
+});
+
 describe("SitepingInbox — keyboard", () => {
   it("j / k move the keyboard focus (focus ring), not the selection", async () => {
     renderInbox();

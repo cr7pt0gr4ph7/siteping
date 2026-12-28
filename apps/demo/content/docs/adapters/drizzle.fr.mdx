@@ -43,6 +43,8 @@ npx drizzle-kit generate   # écrit la migration SQL
 npx drizzle-kit migrate    # l'applique — ou `npx drizzle-kit push` pendant le prototypage
 ```
 
+> **Mise à jour d'une installation existante :** la table des feedbacks a gagné une colonne `tags`, nullable. Générez et appliquez la migration avant de déployer : le store lit la colonne à chaque requête et échoue sans elle.
+
 ### Ce qui est créé
 
 Trois tables, `siteping_feedbacks`, `siteping_annotations` et `siteping_comments` par défaut — exportez et migrez les trois : le store lit le fil de chaque feedback, donc la table des commentaires est requise même si personne ne commente jamais. Les annotations et les [commentaires](/fr/docs/comments) référencent leur feedback avec `ON DELETE CASCADE` (sur PostgreSQL, via les clés étrangères `<annotations>_feedback_id_fk` et `<comments>_feedback_id_fk`).

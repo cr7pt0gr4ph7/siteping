@@ -74,6 +74,7 @@ export const pt: Translations = {
   "popup.textareaAria": "Mensagem de feedback",
   "popup.submitHintMac": "⌘+Enter para enviar",
   "popup.submitHintOther": "Ctrl+Enter para enviar",
+  "popup.tagsHint": "Digite #tag para adicionar uma tag",
   "popup.cancel": "Cancelar",
   "popup.submit": "Enviar",
 
@@ -165,6 +166,15 @@ export const pt: Translations = {
   "comments.error": "Não enviada. Tente novamente.",
   "comments.full": "Esta conversa está cheia.",
   "comments.team": "Equipe",
+
+  // Custom tags (detail view)
+  "tags.title": "Tags",
+  "tags.placeholder": "Adicionar uma tag...",
+  "tags.add": "Adicionar",
+  "tags.remove": "Remover a tag {tag}",
+  "tags.invalid": "Somente letras, números, - e _, no máximo {max} caracteres.",
+  "tags.full": "No máximo {max} tags.",
+  "tags.error": "Não salvo. Tente novamente.",
 
   // Keyboard shortcuts overlay
   "shortcuts.title": "Atalhos de teclado",

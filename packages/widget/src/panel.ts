@@ -55,6 +55,7 @@ import { BulkActions, type TriagePermission } from "./panel-bulk.js";
 import { DetailView } from "./panel-detail.js";
 import { createPageGroupHeader, groupFeedbacksByPage, PanelSortControls, sortFeedbacks } from "./panel-sort.js";
 import { PanelStats } from "./panel-stats.js";
+import { buildTagList, buildTags, type TagDraft } from "./panel-tags.js";
 import { buildThread, type ThreadDraft } from "./panel-thread.js";
 import { focusCardByIndex, getFocusedCardIndex, KeyboardShortcuts } from "./shortcuts.js";
 import { getStatusBgColor, getStatusColor, getTypeBgColor, getTypeColor, type ThemeColors } from "./styles/theme.js";
@@ -135,6 +136,12 @@ export class Panel {
   private canComment = false;
   /** Each feedback's composer state, by id — see `ThreadDraft`. */
   private readonly threadDrafts = new Map<string, ThreadDraft>();
+  /** Whether the backend stores tags, as advertised by the last list response. */
+  private canTag = false;
+  /** Each feedback's tag editor state, by id; see `TagDraft`. */
+  private readonly tagDrafts = new Map<string, TagDraft>();
+  /** The tags last saved from here, numbered like the replies: see `keepThreads`. */
+  private readonly tagWrites = new Map<string, { seq: number; tags: string[] }>();
   /**
    * Every reply that lands takes the next number, and its feedback keeps the
    * replies posted from here (#420): a list requested before the last of
@@ -377,6 +384,16 @@ export class Panel {
             draft: this.draftOf(fb.id),
             post: (body, clientId) => this.postComment(fb, body, clientId),
           }),
+        buildTags: (fb) => {
+          const draft = this.tagDrafts.get(fb.id) ?? { text: "" };
+          this.tagDrafts.set(fb.id, draft);
+          return buildTags(fb, {
+            t: this.t,
+            canEdit: this.canTag && this.can(fb, "canChangeStatus"),
+            draft,
+            save: (tags) => this.saveTags(fb, tags),
+          });
+        },
       },
       this.t,
       locale,
@@ -857,6 +874,7 @@ export class Panel {
       this.totalFeedbacks = total;
       // Absent from a server that predates threads — which then has none.
       this.canComment = first.capabilities?.comments === true;
+      this.canTag = first.capabilities?.tags === true;
       setHidden(this.deleteAllBtn, this.readOnly || first.permissions?.canDeleteAll === false);
       this.stats.update(feedbacks, total);
       this.bulk.reset();
@@ -1191,6 +1209,7 @@ export class Panel {
     body.appendChild(header);
     body.appendChild(message);
     body.appendChild(expandBtn);
+    if (feedback.tags?.length) body.appendChild(buildTagList(feedback.tags, this.t));
     body.appendChild(this.lostNote(feedback.id));
     if (footer.hasChildNodes()) body.appendChild(footer);
 
@@ -1741,15 +1760,42 @@ export class Panel {
   }
 
   /**
+   * Replace a feedback's tags, on the cached record and its card too. The card
+   * is updated in place: a list reload would lose the scroll position, and the
+   * card the detail view hands the focus back to.
+   */
+  private async saveTags(feedback: FeedbackResponse, tags: string[]): Promise<string[]> {
+    try {
+      const stored = (await this.client.updateTags(feedback.id, tags)).tags ?? [];
+      for (const record of new Set([feedback, this.feedbacks.find((f) => f.id === feedback.id)])) {
+        if (record) record.tags = stored;
+      }
+      this.tagWrites.set(feedback.id, { seq: ++this.threadWriteCount, tags: stored });
+      for (const card of this.listContainer.querySelectorAll<HTMLElement>(".sp-card")) {
+        if (card.dataset.feedbackId !== feedback.id) continue;
+        card.querySelector(".sp-tags")?.remove();
+        if (stored.length > 0) card.querySelector(".sp-card-expand")?.after(buildTagList(stored, this.t));
+      }
+      return stored;
+    } catch (error) {
+      this.bus.emit("feedback:error", error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  /**
    * Call when a list request starts; pass each record it brings back to the
    * function returned. A reply posted after the request started may be
    * missing from it — the server read the list before storing the reply —
    * so the replies posted here since are merged back in, by id and in date
-   * order. A list requested after the last reply is taken whole (#420).
+   * order. A list requested after the last reply is taken whole (#420). Tags
+   * saved here since the request started are put back the same way.
    */
   private keepThreads(): (record: FeedbackResponse) => FeedbackResponse {
     const since = this.threadWriteCount;
-    return (record) => {
+    return (listed) => {
+      const tagged = this.tagWrites.get(listed.id);
+      const record = tagged && tagged.seq > since ? { ...listed, tags: tagged.tags } : listed;
       const written = this.threadWrites.get(record.id);
       if (!written || written.seq <= since) return record;
       const known = new Set(record.comments?.map((c) => c.id));

@@ -152,6 +152,15 @@ Implement it whenever your store serves more than one project. When it's absent,
 
 `buildCommentRecord(data, { id, feedbackId })` builds the record, and `createCollectionStore` implements all three methods when you pass `comments: true`. Pass it once `load` hands back each comment's `createdAt` as a `Date` — a JSON backend revives it like the record's own dates. Threads are off by default, so a snapshot adapter written before them keeps its surface, and its storage format, when the kit updates.
 
+## Tags
+
+`updateFeedbackTags(id, tags)` is optional. Without it your store has no [tags](/docs/tags): the handler leaves every message as typed and answers a tag change with `501`. To support them:
+
+- Store `data.tags` on `createFeedback` and return it on every record as `tags`: an array, or `null` when there is none.
+- `updateFeedbackTags` replaces the whole list, bumps `updatedAt`, returns the updated record, and throws `StoreNotFoundError` on an unknown id. The tags it receives are already normalized.
+
+`createCollectionStore` implements it when you pass `tags: true`. The conformance suite covers it once the method exists.
+
 ## Prove it: the conformance suite
 
 The same suite the first-party adapters run. Point it at a factory that returns a fresh, empty store and it exercises the whole contract — about 70 tests:

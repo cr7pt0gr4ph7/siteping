@@ -928,6 +928,23 @@ export const INBOX_CSS = `
   overflow-wrap: anywhere;
   color: var(--spd-text);
 }
+.spd-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spd-tag {
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: var(--spd-radius-xs);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+  color: var(--spd-text);
+  background: color-mix(in srgb, var(--spd-accent) 18%, transparent);
+}
 
 .spd-micro,
 .spd-meta-label {

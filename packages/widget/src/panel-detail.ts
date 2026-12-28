@@ -149,6 +149,8 @@ export interface DetailCallbacks {
   onCustomActionError: (error: unknown) => void;
   /** The discussion thread, shown under the message — `null` when the feedback has none to show. */
   buildThread?: (feedback: FeedbackResponse) => HTMLElement | null;
+  /** The feedback's tags, under the message: `null` when it has none to show and takes none. */
+  buildTags?: (feedback: FeedbackResponse) => HTMLElement | null;
   /** False leaves out Resolve/Reopen (`canChangeStatus`) or Delete (`canDelete`). */
   permits?: (feedback: FeedbackResponse, permission: TriagePermission) => boolean;
 }
@@ -275,6 +277,15 @@ export class DetailView {
     const thread = this.callbacks.buildThread?.(feedback);
     if (thread) messageSection.appendChild(thread);
     this.content.appendChild(messageSection);
+
+    const tags = this.callbacks.buildTags?.(feedback);
+    if (tags) {
+      const tagSection = this.buildSection(sectionIndex++);
+      const tagSectionTitle = el("div", { class: "sp-detail-section-title" });
+      setText(tagSectionTitle, this.t("tags.title"));
+      tagSection.append(tagSectionTitle, tags);
+      this.content.appendChild(tagSection);
+    }
 
     // Section 2b: Screenshot (when captured)
     if (feedback.screenshotUrl && isSafeImageUrl(feedback.screenshotUrl)) {

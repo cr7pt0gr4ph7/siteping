@@ -139,6 +139,7 @@ export interface CollectionStoreBackend {
     generateId(): string;
     load(): FeedbackRecord[] | Promise<FeedbackRecord[]>;
     persist(feedbacks: FeedbackRecord[]): Promise<void> | void;
+    tags?: boolean | undefined;
 }
 
 export type CommentAuthorRole = (typeof COMMENT_AUTHOR_ROLES)[number];
@@ -211,6 +212,7 @@ export interface FeedbackCreateInput {
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -242,6 +244,7 @@ export interface FeedbackPayload {
     projectName: string;
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -283,6 +286,7 @@ export interface FeedbackRecord {
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
+    tags?: null | string[] | undefined;
     type: FeedbackType;
     updatedAt: Date;
     url: string;
@@ -377,6 +381,7 @@ export type Serialized<T> = {
 export interface SitepingCapabilities {
     comments: boolean;
     deleteComments?: boolean | undefined;
+    tags?: boolean | undefined;
 }
 
 export interface SitepingStore {
@@ -390,6 +395,7 @@ export interface SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    updateFeedbackTags?(id: string, tags: string[]): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
 
@@ -439,6 +445,11 @@ export function buildFeedbackRecord(input: FeedbackCreateInput, ctx: {
 }): FeedbackRecord;
 
 export function clampPagination(query: Pick<FeedbackQuery, "limit" | "page">): Pagination;
+
+export function createCollectionStore(backend: CollectionStoreBackend & {
+    comments: true;
+    tags: true;
+}): CollectionStore & Required<Pick<SitepingStore, "addComment" | "addCommentIfAbsent" | "createFeedbackIfAbsent" | "deleteComment" | "updateFeedbackTags">>;
 
 export function createCollectionStore(backend: CollectionStoreBackend & {
     comments: true;

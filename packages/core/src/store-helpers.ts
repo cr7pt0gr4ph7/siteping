@@ -122,6 +122,8 @@ export function buildFeedbackRecord(
     screenshotUrl: input.screenshotDataUrl ?? null,
     screenshotRegion: input.screenshotRegion ?? null,
     diagnostics: input.diagnostics ?? null,
+    // Left out when there are none: the row then also fits a table without the column.
+    ...(input.tags?.length ? { tags: input.tags } : {}),
   };
 }
 
@@ -164,6 +166,12 @@ export interface CollectionStoreBackend {
    * gains them — over storage never written for them — on an engine update.
    */
   comments?: boolean | undefined;
+  /**
+   * Keep custom tags on the records: the store gains `updateFeedbackTags`.
+   * Opt in once `load` hands back the `tags` that `persist` wrote. Off by
+   * default, for the same reason as `comments`.
+   */
+  tags?: boolean | undefined;
 }
 
 /**
@@ -193,7 +201,7 @@ export type CollectionStore = SitepingStore & Required<Pick<SitepingStore, "veri
  *
  * Mutations (`createFeedbackIfAbsent`, `createFeedback`, `updateFeedback`,
  * `deleteFeedback`, `deleteAllFeedbacks`, `addComment`, `addCommentIfAbsent`,
- * `deleteComment`) run
+ * `deleteComment`, `updateFeedbackTags`) run
  * one at a time through a queue owned by the returned store, so concurrent
  * calls — the widget's `Promise.all` bulk resolve/delete, a comment posted
  * while its feedback is resolved — never start from the same snapshot and
@@ -220,12 +228,22 @@ export type CollectionStore = SitepingStore & Required<Pick<SitepingStore, "veri
  *     },
  *     generateId: () => crypto.randomUUID(),
  *     comments: true,
+ *     tags: true,
  *   });
  *   createFeedback = this.store.createFeedback;
  *   // …delegate the remaining methods the same way
  * }
  * ```
  */
+export function createCollectionStore(
+  backend: CollectionStoreBackend & { comments: true; tags: true },
+): CollectionStore &
+  Required<
+    Pick<
+      SitepingStore,
+      "createFeedbackIfAbsent" | "addComment" | "addCommentIfAbsent" | "deleteComment" | "updateFeedbackTags"
+    >
+  >;
 export function createCollectionStore(
   backend: CollectionStoreBackend & { comments: true },
 ): CollectionStore &
@@ -273,6 +291,7 @@ export function createCollectionStore(
         annotationId: () => backend.generateId(),
       });
       if (backend.comments) record.comments = [];
+      if (!backend.tags) delete record.tags;
 
       const next = [record, ...feedbacks];
       try {
@@ -283,6 +302,16 @@ export function createCollectionStore(
         await backend.persist(next);
       }
       return { feedback: record, created: true };
+    });
+
+  const updateRecord = (id: string, change: Partial<FeedbackRecord>): Promise<FeedbackRecord> =>
+    mutate(async (feedbacks) => {
+      const current = feedbacks.find((f) => f.id === id);
+      if (!current) throw new StoreNotFoundError();
+
+      const updated: FeedbackRecord = { ...current, ...change, updatedAt: new Date() };
+      await backend.persist(feedbacks.map((f) => (f === current ? updated : f)));
+      return updated;
     });
 
   const store: CollectionStore & Required<Pick<SitepingStore, "createFeedbackIfAbsent">> = {
@@ -303,19 +332,11 @@ export function createCollectionStore(
     },
 
     updateFeedback: (id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord> =>
-      mutate(async (feedbacks) => {
-        const current = feedbacks.find((f) => f.id === id);
-        if (!current) throw new StoreNotFoundError();
+      updateRecord(id, { status: data.status, resolvedAt: data.resolvedAt }),
 
-        const updated: FeedbackRecord = {
-          ...current,
-          status: data.status,
-          resolvedAt: data.resolvedAt,
-          updatedAt: new Date(),
-        };
-        await backend.persist(feedbacks.map((f) => (f === current ? updated : f)));
-        return updated;
-      }),
+    ...(backend.tags && {
+      updateFeedbackTags: (id: string, tags: string[]): Promise<FeedbackRecord> => updateRecord(id, { tags }),
+    }),
 
     deleteFeedback: (id: string): Promise<void> =>
       mutate(async (feedbacks) => {

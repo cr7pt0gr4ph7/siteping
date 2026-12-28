@@ -962,6 +962,75 @@ export function testSitepingStore(
     });
 
     // ------------------------------------------------------------------
+    // Tags (optional contract member) — every case is skipped for a store
+    // without `updateFeedbackTags`, and runs once it has it
+    // ------------------------------------------------------------------
+
+    describe("tags", () => {
+      /** Every read path of the store, for one feedback: list, clientId lookup. */
+      async function tagsOf(clientId: string) {
+        const { feedbacks } = await store.getFeedbacks({ projectName: "test-project" });
+        const listed = feedbacks.find((f) => f.clientId === clientId);
+        const found = await store.findByClientId(clientId);
+        return [listed?.tags ?? [], found?.tags ?? []];
+      }
+
+      it("keeps the tags a feedback is created with, in order (when implemented)", async () => {
+        if (!store.updateFeedbackTags) return;
+
+        const fb = await store.createFeedback(createInput({ clientId: "tagged", tags: ["header", "été-2026"] }));
+
+        expect(fb.tags).toEqual(["header", "été-2026"]);
+        for (const tags of await tagsOf("tagged")) expect(tags).toEqual(["header", "été-2026"]);
+      });
+
+      it("reads a feedback created without tags as untagged (when implemented)", async () => {
+        if (!store.updateFeedbackTags) return;
+
+        const fb = await store.createFeedback(createInput({ clientId: "untagged" }));
+
+        expect(fb.tags ?? []).toEqual([]);
+        for (const tags of await tagsOf("untagged")) expect(tags).toEqual([]);
+      });
+
+      it("replaces and clears the tags, and bumps updatedAt (when implemented)", async () => {
+        if (!store.updateFeedbackTags) return;
+
+        const fb = await store.createFeedback(createInput({ clientId: "retagged", tags: ["header"] }));
+        const other = await store.createFeedback(createInput({ clientId: "other", tags: ["header"] }));
+
+        const retagged = await store.updateFeedbackTags(fb.id, ["footer", "mobile"]);
+        expect(retagged.id).toBe(fb.id);
+        expect(retagged.tags).toEqual(["footer", "mobile"]);
+        expect(retagged.message).toBe(fb.message);
+        expect(retagged.updatedAt.getTime()).toBeGreaterThanOrEqual(fb.updatedAt.getTime());
+        for (const tags of await tagsOf("retagged")) expect(tags).toEqual(["footer", "mobile"]);
+
+        const cleared = await store.updateFeedbackTags(fb.id, []);
+        expect(cleared.tags ?? []).toEqual([]);
+        for (const tags of await tagsOf("retagged")) expect(tags).toEqual([]);
+        for (const tags of await tagsOf(other.clientId)) expect(tags).toEqual(["header"]);
+      });
+
+      it("keeps the tags across a status update, and the status across a tag update (when implemented)", async () => {
+        if (!store.updateFeedbackTags) return;
+
+        const fb = await store.createFeedback(createInput({ tags: ["header"] }));
+        const updated = await store.updateFeedback(fb.id, { status: "in_progress", resolvedAt: null });
+        expect(updated.tags).toEqual(["header"]);
+
+        const retagged = await store.updateFeedbackTags(fb.id, ["footer"]);
+        expect(retagged.status).toBe("in_progress");
+      });
+
+      it("throws StoreNotFoundError for unknown id (when implemented)", async () => {
+        if (!store.updateFeedbackTags) return;
+
+        await expect(store.updateFeedbackTags("unknown", ["header"])).rejects.toSatisfy(isStoreNotFound);
+      });
+    });
+
+    // ------------------------------------------------------------------
     // Comments (optional contract members) — every case is skipped for a
     // store without `addComment` / `deleteComment`, and runs once it has them
     // ------------------------------------------------------------------

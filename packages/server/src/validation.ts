@@ -18,7 +18,10 @@ import {
   FEEDBACK_STATUSES,
   FEEDBACK_TYPES,
   IDENTITY_FIELD_MAX_LENGTH,
+  MAX_TAGS_PER_FEEDBACK,
+  normalizeTag,
   PROJECT_NAME_MAX_LENGTH,
+  TAG_MAX_LENGTH,
 } from "@siteping/core";
 import * as zod from "zod";
 import { MAX_VALIDATION_ISSUES } from "./constants.js";
@@ -167,6 +170,9 @@ export const feedbackCreateSchema = z.object({
   // this when `captureDiagnostics` is enabled; null + omitted are both
   // accepted so existing clients keep working unchanged.
   diagnostics: diagnosticsSchema.nullable().optional(),
+  // The `#tags` of `message`. One that is no valid tag is dropped, not
+  // refused: it is still in the message, and a feedback is not lost over it.
+  tags: boundedArray(z.string().max(TAG_MAX_LENGTH), MAX_TAGS_PER_FEEDBACK).optional(),
 });
 
 // The id of a record a request names: one the store generated (a cuid, a
@@ -198,11 +204,24 @@ export const commentDeleteSchema = z.object({
   commentId: recordIdSchema,
 });
 
-export const feedbackPatchSchema = z.object({
-  id: recordIdSchema,
-  projectName: z.string().min(1).max(PROJECT_NAME_MAX_LENGTH),
-  status: z.enum(FEEDBACK_STATUSES),
-});
+export const feedbackPatchSchema = z
+  .object({
+    id: recordIdSchema,
+    projectName: z.string().min(1).max(PROJECT_NAME_MAX_LENGTH),
+    status: z.enum(FEEDBACK_STATUSES).optional(),
+    // The whole list: the tags it leaves out are removed.
+    tags: boundedArray(
+      z
+        .string()
+        .max(TAG_MAX_LENGTH)
+        .refine((tag) => normalizeTag(tag) !== null, "a tag holds letters, digits, - and _ only"),
+      MAX_TAGS_PER_FEEDBACK,
+    ).optional(),
+  })
+  .refine(({ status, tags }) => status !== undefined || tags !== undefined, {
+    path: ["status"],
+    message: "status or tags is required",
+  });
 
 export const feedbackDeleteSchema = z.union([
   z.object({ id: recordIdSchema, projectName: z.string().min(1).max(PROJECT_NAME_MAX_LENGTH) }),
@@ -240,10 +259,13 @@ export const getQuerySchema = z.object({
 // boundary (PATCH / DELETE / GET query) are declared here.
 // ---------------------------------------------------------------------------
 
+/** At least one of `status` and `tags` is set. */
 export interface FeedbackPatchInput {
   id: string;
   projectName: string;
-  status: FeedbackStatus;
+  status?: FeedbackStatus | undefined;
+  /** Replaces every tag of the feedback: `[]` clears them. */
+  tags?: string[] | undefined;
 }
 
 export interface FeedbackDeleteSingle {

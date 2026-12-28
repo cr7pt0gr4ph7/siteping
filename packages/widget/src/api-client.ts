@@ -7,6 +7,7 @@ import {
   type FeedbackQuery,
   type FeedbackResponse,
   type FeedbackResponseList,
+  type FeedbackStatus,
   feedbackQueryToSearchParams,
   hasOwn,
   mergeRequestHeaders,
@@ -31,6 +32,8 @@ export interface WidgetClient {
   sendFeedback(payload: FeedbackPayload): Promise<FeedbackResponse>;
   getFeedbacks(projectName: string, options?: GetFeedbacksOptions): Promise<FeedbackResponseList>;
   resolveFeedback(id: string, resolved: boolean): Promise<FeedbackResponse>;
+  /** Replace a feedback's tags; an empty array removes them all. */
+  updateTags(id: string, tags: string[]): Promise<FeedbackResponse>;
   deleteFeedback(id: string): Promise<void>;
   deleteAllFeedbacks(projectName: string): Promise<void>;
   /** Post a reply on a feedback's thread — idempotent on `input.clientId`, so a resend never duplicates it. */
@@ -595,14 +598,22 @@ export class ApiClient implements WidgetClient {
     );
   }
 
-  async resolveFeedback(id: string, resolved: boolean): Promise<FeedbackResponse> {
+  resolveFeedback(id: string, resolved: boolean): Promise<FeedbackResponse> {
+    return this.patch(id, { status: resolved ? "resolved" : "open" });
+  }
+
+  updateTags(id: string, tags: string[]): Promise<FeedbackResponse> {
+    return this.patch(id, { tags });
+  }
+
+  private async patch(id: string, change: { status: FeedbackStatus } | { tags: string[] }): Promise<FeedbackResponse> {
     const label = "Failed to update feedback";
     return resilientFetch(
       this.endpoint,
       {
         method: "PATCH",
         headers: await this.headers(true, label),
-        body: JSON.stringify({ id, projectName: this.projectName, status: resolved ? "resolved" : "open" }),
+        body: JSON.stringify({ id, projectName: this.projectName, ...change }),
       },
       label,
       parseJsonAs<FeedbackResponse>,

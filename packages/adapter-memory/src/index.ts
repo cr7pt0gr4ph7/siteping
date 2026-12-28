@@ -61,6 +61,7 @@ export class MemoryStore implements SitepingStore {
     generateId: () => `mem-${this.idCounter++}-${Date.now().toString(36)}`,
     // Records live in memory: comment dates stay Dates.
     comments: true,
+    tags: true,
   });
 
   /** Throws `StoreDuplicateError` when a feedback with the same `clientId` exists. */
@@ -82,6 +83,10 @@ export class MemoryStore implements SitepingStore {
 
   updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord> {
     return this.engine.updateFeedback(id, data);
+  }
+
+  updateFeedbackTags(id: string, tags: string[]): Promise<FeedbackRecord> {
+    return this.engine.updateFeedbackTags(id, tags);
   }
 
   deleteFeedback(id: string): Promise<void> {

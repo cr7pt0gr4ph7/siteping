@@ -74,6 +74,7 @@ export const es: Translations = {
   "popup.textareaAria": "Mensaje de comentario",
   "popup.submitHintMac": "⌘+Enter para enviar",
   "popup.submitHintOther": "Ctrl+Enter para enviar",
+  "popup.tagsHint": "Escribe #etiqueta para añadir una",
   "popup.cancel": "Cancelar",
   "popup.submit": "Enviar",
 
@@ -165,6 +166,15 @@ export const es: Translations = {
   "comments.error": "No se envió. Inténtalo de nuevo.",
   "comments.full": "Este hilo está completo.",
   "comments.team": "Equipo",
+
+  // Custom tags (detail view)
+  "tags.title": "Etiquetas",
+  "tags.placeholder": "Añadir una etiqueta...",
+  "tags.add": "Añadir",
+  "tags.remove": "Quitar la etiqueta {tag}",
+  "tags.invalid": "Solo letras, números, - y _, {max} caracteres como máximo.",
+  "tags.full": "{max} etiquetas como máximo.",
+  "tags.error": "No se guardó. Inténtalo de nuevo.",
 
   // Keyboard shortcuts overlay
   "shortcuts.title": "Atajos de teclado",

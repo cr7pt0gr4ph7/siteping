@@ -338,6 +338,15 @@ function isStoredScreenshotUrl(url: unknown): url is string {
 }
 
 /**
+ * Whether the client was generated from a schema that has the `tags` column
+ * (`npx @siteping/cli sync`): Prisma refuses a write naming a field it does
+ * not know, and lists the ones it does on each delegate's `fields`.
+ */
+function hasTagsColumn(feedbacks: unknown): boolean {
+  return hasOwn(feedbacks, "fields") && hasOwn(feedbacks.fields, "tags");
+}
+
+/**
  * Prisma-backed implementation of `SitepingStore`.
  *
  * Wraps a PrismaClient to satisfy the abstract store interface.
@@ -381,6 +390,13 @@ export class PrismaStore implements SitepingStore {
   declare readonly addCommentIfAbsent?: (feedbackId: string, data: CommentCreateInput) => Promise<CommentCreateOutcome>;
   /** Delete one comment from a feedback's thread — defined under the same condition as {@link addComment}. */
   declare readonly deleteComment?: (feedbackId: string, commentId: string) => Promise<void>;
+  /**
+   * Replace a feedback's tags — defined only when the client's schema has the
+   * `tags` column, unless a subclass defines its own. Without it the store
+   * keeps no tags: the handler leaves them in the message, and answers tag
+   * edits with 501.
+   */
+  declare readonly updateFeedbackTags?: (id: string, tags: string[]) => Promise<FeedbackRecord>;
 
   constructor(prisma: SitepingPrismaClient, options: PrismaStoreOptions = {}) {
     this.prisma = prisma;
@@ -396,6 +412,9 @@ export class PrismaStore implements SitepingStore {
       const addCommentIfAbsent = this.addCommentIfAbsent;
       if (addCommentIfAbsent) this.addComment ??= async (id, data) => (await addCommentIfAbsent(id, data)).comment;
       this.deleteComment ??= (feedbackId, commentId) => this.removeComment(comments, feedbackId, commentId);
+    }
+    if (hasTagsColumn(prisma.sitepingFeedback)) {
+      this.updateFeedbackTags ??= (id, tags) => this.updateRow(id, { tags: toStorableValue(tags) });
     }
     if (typeof options.caseInsensitiveSearch === "boolean") {
       this.caseInsensitiveSearch = options.caseInsensitiveSearch;
@@ -474,6 +493,7 @@ export class PrismaStore implements SitepingStore {
         // and Prisma will throw if we pass an unknown column, so omit the
         // key entirely when diagnostics is null.
         ...(data.diagnostics ? { diagnostics: data.diagnostics } : {}),
+        ...(this.updateFeedbackTags && data.tags?.length ? { tags: data.tags } : {}),
         viewport: data.viewport,
         userAgent: data.userAgent,
         authorName: data.authorName,
@@ -642,13 +662,14 @@ export class PrismaStore implements SitepingStore {
   }
 
   async updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord> {
+    return this.updateRow(id, { status: data.status, resolvedAt: data.resolvedAt });
+  }
+
+  private async updateRow(id: string, data: Partial<FeedbackRecord>): Promise<FeedbackRecord> {
     try {
       return (await this.prisma.sitepingFeedback.update({
         where: { id: toStorableText(id) },
-        data: {
-          status: data.status,
-          resolvedAt: data.resolvedAt,
-        },
+        data,
         include: this.include,
       })) as FeedbackRecord;
     } catch (error) {
