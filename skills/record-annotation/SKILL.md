@@ -12,9 +12,9 @@ An annotation is a feedback (message and type) pinned to one element of a page. 
 - **Recording writes to the project's real feedback store**, and may trigger webhooks or open tracker issues. On a local or staging site, go ahead with what was asked. On a live site, or when the user didn't ask for the feedback to be filed, say what you would record and where, and get their confirmation first.
 - **Author**: use the identity the page's widget is configured with. Otherwise ask the user which name and email to sign with. Never invent a person, nor sign as someone else.
 - One problem per annotation. Say what is wrong and what you expected, in the project's language.
-- Make it cheap to act on, as the reader may be an agent that starts from the code. Target the smallest element that shows the problem, preferably one with an id or a `data-feedback-anchor`. If you know the source, end the message with a line such as `Source: src/components/checkout.tsx:42`, unless clients read the feedback. Leave out what is recorded anyway: the page, the viewport, the element.
+- Make it cheap to act on, as the reader may be an agent that starts from the code. Target the smallest element that shows the problem, preferably by its id or `data-feedback-anchor`. If the cause is elsewhere, name it in the message. If you know the source, end the message with a line such as `Source: src/components/checkout.tsx:42`, from the repository's root, unless clients read the feedback. Leave out what is recorded anyway: the page, the viewport, the element.
 - `type`: `bug` (broken), `change` (works, should differ), `question`, or `other`.
-- When filing several findings, list what is already there first (`retrieve-annotations`), so you don't repeat it.
+- When filing several findings, read what is open first, so you don't repeat it: `npx -y @siteping/cli@latest report --status open`, with the `--store-url` and `--store-project` described below.
 
 ## Choose the way
 
@@ -81,7 +81,7 @@ Take both store options from the site's own widget config (`endpoint`, made abso
 npx -y @siteping/cli@latest annotate --page http://localhost:3000 --from findings.json
 ```
 
-`page` is relative to `--page`, `type` and `viewport` default to the options, and a finding that fails doesn't stop the others: record only those again. Keep findings on the same page and viewport next to each other.
+`page` is relative to `--page` and defaults to it, `type` and `viewport` default to the options, `--inject` and its author apply to all, and a finding that fails doesn't stop the others: record only those again. Keep findings on the same page and viewport next to each other.
 
 `--message -` reads a long message from stdin. `--help` lists the rest: region, screenshot, viewport, login state.
 
@@ -98,4 +98,4 @@ A rejected call recorded nothing, except possibly after a network error or a tim
 
 To check later what was done about your findings, see "Between a reviewer and an implementer" in the `retrieve-annotations` skill.
 
-Report the id, the page and the element. If `cssSelector` is not the element you meant, say so. The CLI can't delete a feedback, so don't record test feedback to try things out.
+Report the id, the page and the element. If the text or anchor shown is not the element you meant, say so. Keep the ids: anyone can sign with the name you used, so they alone tell your findings from others. The CLI can't delete a feedback, so don't record test feedback to try things out.

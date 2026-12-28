@@ -7,7 +7,7 @@ description: Summarize the Siteping feedback of a project. Groups annotations in
 
 ## 1. Get the feedback
 
-**MCP**: if this session has the Siteping tools and the server's instructions name the project you want, call `report_feedback`.
+**MCP**: if this session has the Siteping tools and the server's instructions name the project you want, call `feedback_report`.
 
 **CLI** otherwise, with the `endpoint` (made absolute with the site's origin) and `projectName` of the widget's config (`initSiteping(` or `useSiteping(` in the code), or `--store-path` for a JSON export:
 

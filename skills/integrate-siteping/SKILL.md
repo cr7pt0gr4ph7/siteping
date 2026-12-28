@@ -7,7 +7,7 @@ description: Add the Siteping feedback widget to an existing repository, with it
 
 Siteping is a feedback widget: reviewers outline part of a page and comment on it. A full setup has a **widget** in the pages, an **endpoint** (`/api/siteping`) and a **store** behind it.
 
-The documentation at <https://siteping.dev/docs> is written from the source code. Follow the page for the user's stack instead of recalling the API, and check option names against the installed package's types.
+The documentation at <https://siteping.dev/docs> is written from the source code. Follow the page for the user's stack instead of recalling the API, and check option names against the installed package's types. Its pages are long as HTML: read their Markdown source instead, at `https://raw.githubusercontent.com/siteping/siteping/main/apps/demo/content/docs/<page>.mdx` (`server.mdx` for `/docs/server`, or `<page>/index.mdx`).
 
 ## 1. Look at the repository
 
@@ -36,11 +36,12 @@ Take `projectName` from the repository's name unless told otherwise.
 | Prisma elsewhere | the same | [Prisma adapter](https://siteping.dev/docs/adapters/prisma), [Server](https://siteping.dev/docs/server) |
 | Drizzle, PostgreSQL or Turso/libSQL | `@siteping/widget`, `@siteping/adapter-drizzle`, `@siteping/server` | [Drizzle adapter](https://siteping.dev/docs/adapters/drizzle) |
 | SvelteKit, Nuxt, Astro, Vite | the above, by database | [Frameworks](https://siteping.dev/docs/frameworks) |
+| Express, Hono or another Node server | the widget, `@siteping/server` and an adapter by database | [Server](https://siteping.dev/docs/server). Without a bundler, serve the widget's `dist/index.global.js` and use it as a [script tag](https://siteping.dev/docs/widget/script-tag) |
 | No bundler: WordPress, Webflow, plain HTML | script tag, and an endpoint elsewhere | [Script tag](https://siteping.dev/docs/widget/script-tag) |
 | Prototype without a backend | `@siteping/widget`, `@siteping/adapter-localstorage` | [localStorage](https://siteping.dev/docs/adapters/localstorage). Feedback stays in each visitor's browser: say so |
 | Another database | `@siteping/adapter-kit` | [Writing an adapter](https://siteping.dev/docs/adapters/writing-an-adapter) |
 
-`@siteping/adapter-memory` loses everything on restart: tests and demos only.
+`@siteping/adapter-memory` (with `@siteping/server`) loses everything on restart: tests and demos only.
 
 ## 4. Build it
 
@@ -52,7 +53,8 @@ Follow the repository's conventions for files, imports and styles.
 - Prisma: `npx @siteping/cli sync` adds the models. It reprints the whole schema file, so check that its git diff is clean first. `init` also writes the Next.js route, but is interactive: write the route yourself from the guide.
 - Create the migration the way the project already does (`prisma migrate dev`, `db push`, `drizzle-kit`), then generate the client. **Ask before touching a database that isn't local.**
 - Read the key from `SITEPING_API_KEY`. In production the handler refuses to start without `apiKey` or `access`. Don't silence that with `requireAuthForDestructive: false`: anyone could then delete feedback. If a build imports the route without the variable, create the handler on the first request.
-- Add `SITEPING_API_KEY` to `.env.example` or its equivalent, without a value.
+- Without a key, a development server lets anyone read and submit, and refuses to change a status or delete. Set a local key if someone is to resolve feedback there.
+- Add `SITEPING_API_KEY` to the file that documents the project's variables, if it has one, without a value.
 - If the app has user accounts, an [`access` policy](https://siteping.dev/docs/server#custom-access) fits better than a key.
 
 **Widget**
@@ -85,9 +87,10 @@ The key doesn't go in this file: each person runs `npx @siteping/cli login` once
 Run the project's type check, linter, tests and build. Then, with the dev server running:
 
 1. `npx @siteping/cli doctor --url http://localhost:3000 --endpoint /api/siteping` answers. Pass both options, or it prompts, and `--api-key "$SITEPING_API_KEY"` if reading needs the key.
-2. The widget records, on the local database only. In a browser you can drive, the button shows, a test feedback sends, and its pin is back after a reload if `GET` is public. Without one, and if the project has Playwright, `npx @siteping/cli annotate --help` records from the command line.
+2. A test feedback records, on the local database only. With `automation` on, `npx @siteping/cli annotate --page … --target … --message …` is the quickest, if Playwright is installed. Otherwise, use the widget in a browser.
 3. `npx @siteping/cli list --store-url http://localhost:3000/api/siteping --store-project <projectName>` shows the test feedback. If reading needs the key, pass it in `SITEPING_STORE_API_KEY`.
-4. Delete the test feedback from the widget's panel or the local database. The CLI can't.
+4. In a browser you can drive, the button shows, and the pin is there after a reload if `GET` is public. The widget lives in a closed Shadow DOM, which selectors don't reach: take a screenshot.
+5. Delete the test feedback from the local database, or restart the server if it is in memory. The CLI can't, and the panel needs the key.
 
 If you couldn't run a step, say which.
 
