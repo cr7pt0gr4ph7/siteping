@@ -110,6 +110,27 @@ async function annotateAndSend(page: Page, message: string) {
 // ---------------------------------------------------------------------------
 
 test.describe("Widget against the real handler", () => {
+  test("tags written in the message are recorded, then edited in the panel", async ({ page, request }, testInfo) => {
+    const project = projectFor(testInfo);
+    await openWidgetPage(page, { project });
+    const posted = await annotateAndSend(page, "The #Header is cropped #mobile");
+    expect(await posted.json()).toMatchObject({ message: "The #Header is cropped", tags: ["header", "mobile"] });
+
+    await clickInShadow(page, ".sp-fab");
+    await clickInShadow(page, '[data-item-id="chat"]');
+    await clickInShadow(page, ".sp-card");
+    const input = page.locator(".sp-detail .sp-tag-input");
+    await input.click();
+    await page.keyboard.type("#menu ");
+    await expect(page.locator(".sp-detail .sp-tag")).toHaveText(["#header", "#mobile", "#menu"]);
+    await page.getByRole("button", { name: "Remove tag mobile" }).click();
+    await expect(page.locator(".sp-detail .sp-tag")).toHaveText(["#header", "#menu"]);
+    await expect(input).toBeFocused();
+
+    const [stored] = await listFeedbacks(request, project);
+    expect(stored).toMatchObject({ message: "The #Header is cropped", tags: ["header", "menu"], status: "open" });
+  });
+
   test("a drawn annotation passes real validation, persists, and notifies the webhook once, replay included", async ({
     page,
     request,

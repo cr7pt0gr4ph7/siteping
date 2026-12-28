@@ -59,6 +59,37 @@ describe("Popup", () => {
     popup.destroy();
   });
 
+  describe("tags", () => {
+    const row = () => document.querySelector<HTMLElement>('[data-role="sp-popup-tags"]')!;
+    const type = (text: string) => {
+      const textarea = document.querySelector("textarea")!;
+      textarea.value = text;
+      textarea.dispatchEvent(new Event("input"));
+    };
+
+    it("shows the tags of the message as they are typed and deleted", () => {
+      void popup.show(makeBounds());
+      expect(row().textContent).toBe(t("popup.tagsHint"));
+
+      type("The #Header is off #bug");
+      expect([...row().children].map((chip) => chip.textContent)).toEqual(["#header", "#bug"]);
+
+      type("The #Header is off");
+      expect([...row().children].map((chip) => chip.textContent)).toEqual(["#header"]);
+
+      type("Off");
+      expect(row().textContent).toBe(t("popup.tagsHint"));
+    });
+
+    it("starts the next feedback without the previous one's tags", () => {
+      void popup.show(makeBounds());
+      type("Off #bug");
+      popup.dismiss();
+      void popup.show(makeBounds());
+      expect(row().textContent).toBe(t("popup.tagsHint"));
+    });
+  });
+
   // -------------------------------------------------------------------------
   // Construction
   // -------------------------------------------------------------------------
@@ -1558,8 +1589,10 @@ describe("Popup on phones", () => {
     const textarea = dialog().querySelector("textarea")!;
     // iOS zooms the page into any field under 16px on focus
     expect(textarea.style.fontSize).toBe("16px");
-    // The ⌘/Ctrl+Enter hint sits right under the textarea
-    expect((textarea.nextElementSibling as HTMLElement).style.display).toBe("none");
+    // The ⌘/Ctrl+Enter hint sits under the textarea and its tags
+    const tagRow = textarea.nextElementSibling as HTMLElement;
+    expect(tagRow.style.display).toBe("flex");
+    expect((tagRow.nextElementSibling as HTMLElement).style.display).toBe("none");
   });
 
   it("focuses the first type button, keeping the keyboard down until the user picks a field", async () => {

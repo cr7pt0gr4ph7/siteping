@@ -48,6 +48,7 @@ const FEEDBACK_FIELDS = {
   screenshotUrl: true,
   screenshotRegion: true,
   diagnostics: true,
+  tags: true,
 } as const satisfies FieldList<FeedbackOwnFields>;
 
 const ANNOTATION_FIELDS = {

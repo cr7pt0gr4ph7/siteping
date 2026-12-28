@@ -5,7 +5,9 @@ import {
   flattenAnnotation,
   isStoreDuplicate,
   isStoreValueTooLong,
+  normalizeTags,
   type SitepingStore,
+  stripTrailingTags,
 } from "@siteping/core";
 import { ERROR_MESSAGES, MAX_ANNOTATIONS_PER_FEEDBACK } from "../constants.js";
 import type { Notify } from "../notify.js";
@@ -29,12 +31,17 @@ interface CreateOutcome {
   inserted: boolean;
 }
 
-/** Store input from the validated payload — the store never sees wire-only shapes. */
-function toCreateInput(data: FeedbackPayload): FeedbackCreateInput {
+/**
+ * Store input from the validated payload — the store never sees wire-only
+ * shapes. With `keepsTags`, the tags closing the message move to `tags`; a
+ * store without them gets the message as typed, so no text is lost.
+ */
+function toCreateInput(data: FeedbackPayload, keepsTags: boolean): FeedbackCreateInput {
+  const tags = keepsTags ? normalizeTags(data.tags ?? []) : [];
   return {
     projectName: data.projectName,
     type: data.type,
-    message: data.message,
+    message: stripTrailingTags(data.message, tags),
     status: "open",
     url: data.url,
     urlPattern: data.urlPattern ?? null,
@@ -47,6 +54,7 @@ function toCreateInput(data: FeedbackPayload): FeedbackCreateInput {
     screenshotDataUrl: data.screenshotDataUrl ?? null,
     screenshotRegion: data.screenshotRegion ?? null,
     diagnostics: data.diagnostics ?? null,
+    ...(tags.length > 0 ? { tags } : {}),
   };
 }
 
@@ -100,7 +108,7 @@ export function createFeedbackOperation<Principal>({
 
     let input: FeedbackCreateInput;
     try {
-      const validated = toCreateInput(payload.value);
+      const validated = toCreateInput(payload.value, store.updateFeedbackTags !== undefined);
       input = beforeCreate ? await beforeCreate(validated, scope.context) : validated;
       const refusal = await pipeline.authorize(scope, { action: "create", projectName: input.projectName });
       if (refusal) return refusal;

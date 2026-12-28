@@ -128,10 +128,12 @@ const feedbackResponse = z.object({
   screenshotUrl: z.string().nullable(),
   screenshotRegion: screenshotRegionSchema.nullable(),
   diagnostics: diagnosticsResponse.nullable(),
+  // Absent or null: no tags.
+  tags: z.array(z.string()).nullish(),
   permissions: feedbackPermissions,
 });
 
-const capabilities = z.object({ comments: z.boolean(), deleteComments: z.boolean() });
+const capabilities = z.object({ comments: z.boolean(), deleteComments: z.boolean(), tags: z.boolean() });
 
 const listPermissions = z.object({ canDeleteAll: z.boolean() });
 
@@ -359,13 +361,16 @@ export function generateOpenApiDocument(): Record<string, unknown> {
         },
         patch: {
           operationId: "updateFeedbackStatus",
-          summary: "Change a feedback's status",
-          description: "`resolvedAt` follows: set when the status becomes `resolved` or `wont_fix`, cleared otherwise.",
+          summary: "Change a feedback's status or tags",
+          description:
+            "At least one of `status` and `tags` is required. `resolvedAt` follows the status: set when it becomes " +
+            "`resolved` or `wont_fix`, cleared otherwise. `tags` replaces the whole list.",
           requestBody: { required: true, content: json(ref("FeedbackPatch")) },
           responses: {
             "200": response("The updated feedback.", "Feedback"),
             ...withBody,
             "404": response("The feedback does not exist in this project."),
+            "501": response("Tags: the store behind the endpoint keeps no tags."),
             ...common,
           },
         },

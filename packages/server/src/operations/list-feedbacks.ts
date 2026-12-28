@@ -69,6 +69,7 @@ export function listFeedbacksOperation<Principal>({ store, pipeline }: ListFeedb
           capabilities: {
             comments: store.addComment !== undefined,
             deleteComments: store.deleteComment !== undefined,
+            tags: store.updateFeedbackTags !== undefined,
           },
           // And the actions this requester would be refused.
           permissions: { canDeleteAll },

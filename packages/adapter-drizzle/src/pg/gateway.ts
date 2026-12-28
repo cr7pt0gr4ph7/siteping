@@ -172,6 +172,17 @@ export function createPgGateway(
         .returning(feedbackColumns);
       return row ?? null;
     },
+    async updateTags(id, { tags, updatedAt }) {
+      const [row] = await db
+        .update(sitepingFeedbacks)
+        .set({
+          tags,
+          updatedAt: monotonicUpdatedAt(sitepingFeedbacks, updatedAt, GREATEST_VALUE_FUNCTION.postgres),
+        })
+        .where(eq(sitepingFeedbacks.id, id))
+        .returning(feedbackColumns);
+      return row ?? null;
+    },
     async deleteById(id, options) {
       const rows = await db
         .delete(sitepingFeedbacks)

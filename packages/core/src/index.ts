@@ -46,6 +46,14 @@ export {
   buildFeedbackRecord,
   createCollectionStore,
 } from "./store-helpers.js";
+export {
+  extractTags,
+  MAX_TAGS_PER_FEEDBACK,
+  normalizeTag,
+  normalizeTags,
+  stripTrailingTags,
+  TAG_MAX_LENGTH,
+} from "./tags.js";
 export { REPLACEMENT_CHARACTER, toStorableText, toStorableValue, UNSTORABLE_CODE_UNITS } from "./text.js";
 export type { AssertEqual, IfEquals, Prettify, Serialized } from "./type-utils.js";
 export { hasOwn, isRecord } from "./type-utils.js";

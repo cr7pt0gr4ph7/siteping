@@ -71,6 +71,7 @@ export interface FeedbackPayload {
     projectName: string;
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -208,6 +209,7 @@ export interface SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    updateFeedbackTags?(id: string, tags: string[]): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
 
@@ -325,6 +327,7 @@ export interface Translations {
     "popup.submit": string;
     "popup.submitHintMac": string;
     "popup.submitHintOther": string;
+    "popup.tagsHint": string;
     "popup.textareaAria": string;
     "scope.all": string;
     "scope.label": string;
@@ -350,6 +353,13 @@ export interface Translations {
     "stats.open": string;
     "stats.progress": string;
     "status.label": string;
+    "tags.add": string;
+    "tags.error": string;
+    "tags.full": string;
+    "tags.invalid": string;
+    "tags.placeholder": string;
+    "tags.remove": string;
+    "tags.title": string;
     "type.bug": string;
     "type.change": string;
     "type.label": string;
@@ -517,6 +527,7 @@ interface FeedbackCreateInput {
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -561,6 +572,7 @@ interface FeedbackRecord {
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
+    tags?: null | string[] | undefined;
     type: FeedbackType;
     updatedAt: Date;
     url: string;

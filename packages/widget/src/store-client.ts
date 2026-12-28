@@ -10,8 +10,10 @@ import {
   type FeedbackResponseList,
   flattenAnnotation,
   isStoreDuplicate,
+  normalizeTags,
   SitepingError,
   type SitepingStore,
+  stripTrailingTags,
   toFeedbackUpdate,
 } from "@siteping/core";
 import { type GetFeedbacksOptions, type WidgetClient, withTimeout } from "./api-client.js";
@@ -55,11 +57,14 @@ export class StoreClient implements WidgetClient {
    * is then the feedback being resent.
    */
   private async write(payload: FeedbackPayload): Promise<FeedbackRecord> {
+    // The tags closing the message leave it only when the store keeps them.
+    const tags = this.store.updateFeedbackTags ? normalizeTags(payload.tags ?? []) : [];
     try {
       return await this.store.createFeedback({
         projectName: payload.projectName,
         type: payload.type,
-        message: payload.message,
+        message: stripTrailingTags(payload.message, tags),
+        ...(tags.length > 0 && { tags }),
         status: "open",
         url: payload.url,
         urlPattern: payload.urlPattern ?? null,
@@ -94,12 +99,23 @@ export class StoreClient implements WidgetClient {
       urlPattern: options?.urlPattern,
     });
 
-    return { feedbacks: feedbacks.map(toResponse), total, capabilities: { comments: !!this.store.addComment } };
+    return {
+      feedbacks: feedbacks.map(toResponse),
+      total,
+      capabilities: { comments: !!this.store.addComment, tags: !!this.store.updateFeedbackTags },
+    };
   }
 
   async resolveFeedback(id: string, resolved: boolean): Promise<FeedbackResponse> {
     const record = await this.store.updateFeedback(id, toFeedbackUpdate(resolved ? "resolved" : "open"));
     return toResponse(record);
+  }
+
+  /** The panel only offers it when `getFeedbacks` advertised tags, i.e. the store implements `updateFeedbackTags`. */
+  async updateTags(id: string, tags: string[]): Promise<FeedbackResponse> {
+    const label = "Failed to update feedback";
+    if (!this.store.updateFeedbackTags) throw new SitepingError(`${label}: this store keeps no tags`, "SERVER", false);
+    return toResponse(await bounded(this.store.updateFeedbackTags(id, normalizeTags(tags)), label));
   }
 
   async deleteFeedback(id: string): Promise<void> {
@@ -142,6 +158,7 @@ function toResponse(record: FeedbackRecord): FeedbackResponse {
     projectName: record.projectName,
     type: record.type,
     message: record.message,
+    tags: record.tags ?? null,
     status: record.status,
     url: record.url,
     urlPattern: record.urlPattern ?? null,

@@ -924,6 +924,44 @@ export function buildStyles(colors: ThemeColors): string {
       overflow: hidden;
     }
 
+    /* Custom tags: grey chips, in the card and the detail view. */
+    .sp-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .sp-tags:empty {
+      display: none;
+    }
+
+    .sp-card .sp-tags {
+      margin-top: 8px;
+    }
+
+    .sp-tag {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      padding: 2px 9px;
+      border-radius: var(--sp-radius-full);
+      background: var(--sp-fill);
+      color: var(--sp-text);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.5;
+    }
+
+    .sp-tag-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .sp-card-message--expanded {
       -webkit-line-clamp: unset;
     }

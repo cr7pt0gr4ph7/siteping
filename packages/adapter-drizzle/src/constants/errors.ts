@@ -5,6 +5,7 @@ export const DRIZZLE_STORE_MESSAGE_PREFIX = "[siteping] DrizzleStore";
 export type DrizzleStoreMutation =
   | "createFeedback"
   | "updateFeedback"
+  | "updateFeedbackTags"
   | "deleteFeedback"
   | "deleteAllFeedbacks"
   | "addComment"

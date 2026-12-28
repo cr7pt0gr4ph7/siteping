@@ -196,6 +196,8 @@ export class FakeCommentDelegate {
 }
 
 export class FakeFeedbackDelegate {
+  /** The model's columns, as a generated delegate lists them — set by {@link fakePrisma} when it has `tags`. */
+  fields: Record<string, unknown> = {};
   private rows: FeedbackRecord[] = [];
   private seq = 0;
   /** Set by {@link fakePrisma} when the client has the comment model. */
@@ -225,7 +227,13 @@ export class FakeFeedbackDelegate {
     return this.rows.some((r) => r.id === id);
   }
 
+  /** Prisma refuses a write naming a column its schema does not have. */
+  private refuseUnknownTags(data: object): void {
+    if ("tags" in data && !this.fields.tags) throw new Error("PrismaClientValidationError: Unknown argument `tags`");
+  }
+
   async create({ data, include }: CreateArgs & { include?: Include }): Promise<FeedbackRecord> {
+    this.refuseUnknownTags(data);
     refuseUnstorableText(data);
     if (this.rows.some((r) => r.clientId === data.clientId)) throw prismaError("P2002");
     const now = new Date();
@@ -307,6 +315,7 @@ export class FakeFeedbackDelegate {
     data: Partial<FeedbackRecord>;
     include?: Include;
   }): Promise<FeedbackRecord> {
+    this.refuseUnknownTags(data);
     refuseUnstorableText({ where, data });
     const row = this.rows.find((r) => r.id === where.id);
     if (!row) throw prismaError("P2025");
@@ -340,20 +349,23 @@ export class FakeFeedbackDelegate {
 /**
  * A `SitepingPrismaClient` backed by fresh fake delegates — without the
  * comment model when `comments: false`, like a client generated from a schema
- * synced before threads, and comparing project names like MySQL with
+ * synced before threads, without the `tags` column when `tags: false`, and comparing project names like MySQL with
  * `mysqlCollation: true`.
  */
 export function fakePrisma({
   comments = true,
+  tags = true,
   mysqlCollation = false,
 }: {
   comments?: boolean;
+  tags?: boolean;
   mysqlCollation?: boolean;
 } = {}): SitepingPrismaClient & {
   sitepingFeedback: FakeFeedbackDelegate;
   sitepingComment?: FakeCommentDelegate;
 } {
   const sitepingFeedback = new FakeFeedbackDelegate();
+  if (tags) sitepingFeedback.fields.tags = {};
   if (mysqlCollation) sitepingFeedback.foldProjectName = foldLikeMysql;
   if (!comments) return { sitepingFeedback };
   const sitepingComment = new FakeCommentDelegate((id) => sitepingFeedback.exists(id));

@@ -1,4 +1,4 @@
-import type { FeedbackType } from "@siteping/core";
+import { extractTags, type FeedbackType } from "@siteping/core";
 import { EASE_OUT, POPUP_HIDE_TRANSITION_MS, Z_INDEX_MAX } from "./constants.js";
 import { el, focusRing, isMacPlatform, parseSvg, pressable, setText } from "./dom-utils.js";
 import { addSurfaceKeydownListener, isolateFromHost, setSurfaceInert } from "./host-isolation.js";
@@ -73,6 +73,8 @@ export class Popup {
   private typeRow: HTMLElement;
   private submitLabel: HTMLSpanElement;
   private hint: HTMLElement;
+  /** The tags read from the message as it is typed, or how to write one. */
+  private tagRow: HTMLElement;
   private resolve: ((result: PopupResult | null) => void) | null = null;
   private previouslyFocused: HTMLElement | null = null;
   /** Removes the focus trap `show()` installs (see `addSurfaceKeydownListener`). */
@@ -210,6 +212,18 @@ export class Popup {
     this.textarea.maxLength = 5000;
     this.paintField(false);
 
+    // One line whatever it holds, so the card, placed once, never grows.
+    this.tagRow = el("div", {
+      style: /* css */ `
+        display:flex;align-items:center;gap:6px;
+        height:22px;margin-top:8px;padding:0 2px;
+        overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap;
+        font-family:${SYSTEM_FONT};font-size:12px;
+        color:${this.colors.textSecondary};
+      `,
+    });
+    this.tagRow.dataset.role = "sp-popup-tags";
+
     // Keyboard shortcut hint
     this.hint = el("div", {
       style: /* css */ `
@@ -229,6 +243,7 @@ export class Popup {
       this.paintField(false);
     });
     this.textarea.addEventListener("input", () => {
+      this.paintTags();
       this.updateSubmitState();
     });
     this.textarea.addEventListener("keydown", (e) => {
@@ -296,6 +311,7 @@ export class Popup {
 
     this.root.appendChild(this.typeRow);
     this.root.appendChild(this.textarea);
+    this.root.appendChild(this.tagRow);
     this.root.appendChild(this.hint);
     this.root.appendChild(btnRow);
     isolateFromHost(this.root);
@@ -340,6 +356,7 @@ export class Popup {
     this.textarea.placeholder = this.t("popup.placeholder");
     this.textarea.setAttribute("aria-label", this.t("popup.textareaAria"));
 
+    this.paintTags();
     setText(this.hint, isMacPlatform() ? this.t("popup.submitHintMac") : this.t("popup.submitHintOther"));
     setText(this.cancelBtn, this.t("popup.cancel"));
     // Target the label <span>, not the button — the button also hosts the
@@ -370,6 +387,7 @@ export class Popup {
       this.onSubmit = onSubmit ?? null;
       this.selectedType = null;
       this.textarea.value = "";
+      this.paintTags();
       this.submittingState = false;
       // Decided first: the controls' fills differ on the sheet.
       const touch = isCoarsePointer();
@@ -585,6 +603,28 @@ export class Popup {
     this.textarea.style.boxShadow = focused
       ? `0 0 0 3px color-mix(in srgb, ${this.colors.accent} 30%, transparent)`
       : "none";
+  }
+
+  /** The message's `#tags` as chips; removing one is deleting it from the message. */
+  private paintTags(): void {
+    const tags = extractTags(this.textarea.value);
+    if (tags.length === 0) {
+      setText(this.tagRow, this.t("popup.tagsHint"));
+      return;
+    }
+    this.tagRow.replaceChildren(
+      ...tags.map((tag) => {
+        const chip = el("span", {
+          style: /* css */ `
+            flex-shrink:0;padding:2px 9px;border-radius:9999px;
+            background:color-mix(in srgb, ${this.colors.accent} 13%, ${this.colors.surface.row});
+            color:${this.colors.text};font-weight:500;line-height:18px;
+          `,
+        });
+        setText(chip, `#${tag}`);
+        return chip;
+      }),
+    );
   }
 
   /** Cancel's grey fill, a step stronger on hover and on the sheet (it sits on grouped grey there). */

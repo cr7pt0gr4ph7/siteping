@@ -415,6 +415,76 @@ export const DETAIL_CSS = /* css */ `
     display: none;
   }
 
+  /* ---- Tags Section ---- */
+
+  .sp-detail .sp-tags {
+    gap: 8px;
+  }
+
+  .sp-detail .sp-tag {
+    padding: 0 12px;
+    min-height: 30px;
+    background: var(--sp-row);
+    box-shadow: var(--sp-shadow-row);
+    font-size: 13px;
+  }
+
+  /* 30px round button in a 30px chip: its own padding replaces the chip's. */
+  .sp-tag-remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    margin-right: -12px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--sp-text-secondary);
+    cursor: pointer;
+    transition: var(--sp-tr);
+  }
+
+  .sp-tag-remove svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sp-tag-remove:hover {
+      background: var(--sp-fill);
+      color: var(--sp-ink-red);
+    }
+  }
+
+  .sp-tag-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sp-tags:not(:empty) + .sp-tag-row {
+    margin-top: 10px;
+  }
+
+  .sp-input.sp-tag-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--sp-row);
+    box-shadow: var(--sp-shadow-row);
+  }
+
+  .sp-input.sp-tag-input:focus {
+    box-shadow: var(--sp-ring);
+  }
+
+  .sp-tag-row [aria-disabled="true"],
+  .sp-tag-remove[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   /* ---- Screenshot Section ---- */
 
   .sp-detail-screenshot {

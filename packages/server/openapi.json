@@ -2,14 +2,14 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SitePing HTTP API",
-    "version": "1",
+    "version": "2",
     "description": "The protocol `createSitepingHandler` (`@siteping/server`) serves: one endpoint, mounted at any path (`/api/siteping` here, what `npx @siteping/cli init` generates), five methods, JSON bodies. `info.version` is the protocol version every response names in its `X-Siteping-Protocol` header, and a list response sends as `protocol`. Error strings are informational: branch on the status code. See https://siteping.dev/docs/server#wire-protocol.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
     }
   },
-  "x-siteping-protocol": 1,
+  "x-siteping-protocol": 2,
   "paths": {
     "/api/siteping": {
       "get": {
@@ -299,8 +299,8 @@
       },
       "patch": {
         "operationId": "updateFeedbackStatus",
-        "summary": "Change a feedback's status",
-        "description": "`resolvedAt` follows: set when the status becomes `resolved` or `wont_fix`, cleared otherwise.",
+        "summary": "Change a feedback's status or tags",
+        "description": "At least one of `status` and `tags` is required. `resolvedAt` follows the status: set when it becomes `resolved` or `wont_fix`, cleared otherwise. `tags` replaces the whole list.",
         "requestBody": {
           "required": true,
           "content": {
@@ -362,6 +362,21 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
+          },
+          "501": {
+            "description": "Tags: the store behind the endpoint keeps no tags.",
+            "headers": {
+              "X-Siteping-Protocol": {
+                "$ref": "#/components/headers/Protocol"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -806,6 +821,14 @@
                 "type": "null"
               }
             ]
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            }
           }
         },
         "required": [
@@ -903,12 +926,19 @@
               "resolved",
               "wont_fix"
             ]
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            }
           }
         },
         "required": [
           "id",
-          "projectName",
-          "status"
+          "projectName"
         ]
       },
       "FeedbackDelete": {
@@ -1075,6 +1105,19 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Diagnostics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               {
                 "type": "null"
@@ -1428,11 +1471,15 @@
           },
           "deleteComments": {
             "type": "boolean"
+          },
+          "tags": {
+            "type": "boolean"
           }
         },
         "required": [
           "comments",
-          "deleteComments"
+          "deleteComments",
+          "tags"
         ]
       },
       "FeedbackListPermissions": {

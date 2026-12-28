@@ -79,6 +79,8 @@ export interface SitepingSqlGateway {
     id: string,
     update: { status: FeedbackStatus; resolvedAt: Date | null; updatedAt: Date },
   ): Promise<FeedbackRow | null>;
+  /** Replace one row's tags — `updatedAt` as in {@link updateStatus}. */
+  updateTags(id: string, update: { tags: string[]; updatedAt: Date }): Promise<FeedbackRow | null>;
   /** Delete one row, its annotations and its comments; `null` when no row has that id. */
   deleteById(id: string, options: DeleteFeedbacksOptions): Promise<DeletedFeedbacks | null>;
   /**

@@ -27,6 +27,7 @@ function createMockApiClient() {
     deleteFeedback: vi.fn(),
     deleteAllFeedbacks: vi.fn(),
     addComment: vi.fn(),
+    updateTags: vi.fn(),
   };
 }
 
@@ -5073,6 +5074,79 @@ describe("Panel", () => {
       shadow.querySelector<HTMLTextAreaElement>(".sp-detail textarea")!.value = text;
       shadow.querySelector<HTMLButtonElement>(".sp-thread-foot button")!.click();
     }
+
+    describe("tags", () => {
+      const editor = () => shadow.querySelector<HTMLInputElement>(".sp-detail .sp-tag-input");
+      const chips = (root: string) =>
+        [...shadow.querySelectorAll(`${root} .sp-tag`)].map((chip) => chip.textContent?.trim());
+
+      async function openTagged(tags: boolean, overrides: Partial<FeedbackResponse> = {}): Promise<FeedbackResponse> {
+        const fb = makeFeedback({ id: "fb-1", tags: ["bug"], ...overrides });
+        apiClient.getFeedbacks.mockResolvedValue({
+          feedbacks: [fb],
+          total: 1,
+          capabilities: { comments: false, tags },
+        });
+        await panel.open();
+        shadow.querySelector<HTMLElement>('[data-feedback-id="fb-1"]')!.click();
+        return fb;
+      }
+
+      it("edits them only when the backend stores tags and the visitor may triage", async () => {
+        await openTagged(true);
+        expect(editor()).not.toBeNull();
+
+        rebuild(async () => identity);
+        await openTagged(false);
+        expect(editor()).toBeNull();
+        expect(chips(".sp-detail")).toEqual(["#bug"]);
+
+        rebuild(async () => identity);
+        await openTagged(true, { permissions: { canChangeStatus: false } } as Partial<FeedbackResponse>);
+        expect(editor()).toBeNull();
+      });
+
+      it("saves an added tag and updates the card in place", async () => {
+        const fb = await openTagged(true);
+        const card = shadow.querySelector('[data-feedback-id="fb-1"]');
+        apiClient.updateTags.mockResolvedValue({ ...fb, tags: ["bug", "ui"] });
+
+        editor()!.value = "#ui ";
+        editor()!.dispatchEvent(new InputEvent("input"));
+
+        await vi.waitFor(() => expect(chips(".sp-card")).toEqual(["#bug", "#ui"]));
+        expect(apiClient.updateTags).toHaveBeenCalledWith("fb-1", ["bug", "ui"]);
+        expect(shadow.querySelector('[data-feedback-id="fb-1"]')).toBe(card);
+        reopen();
+        expect(chips(".sp-detail")).toEqual(["#bug", "#ui"]);
+      });
+
+      it("keeps saved tags over a list requested before them", async () => {
+        const fb = await openTagged(true);
+        const stale = { feedbacks: [{ ...fb }], total: 1, capabilities: { comments: false, tags: true } };
+        let answer: (list: typeof stale) => void = () => {};
+        apiClient.getFeedbacks.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        const refreshed = panel.refresh();
+        apiClient.updateTags.mockResolvedValue({ ...fb, tags: [] });
+        shadow.querySelector<HTMLButtonElement>(".sp-tag-remove")!.click();
+        await vi.waitFor(() => expect(chips(".sp-detail")).toEqual([]));
+
+        answer(stale);
+        await refreshed;
+
+        expect(chips(".sp-card")).toEqual([]);
+      });
+
+      it("reports a failed save to the host", async () => {
+        const errors = vi.fn();
+        await openTagged(true);
+        bus.on("feedback:error", errors);
+        apiClient.updateTags.mockRejectedValue(new Error("offline"));
+        shadow.querySelector<HTMLButtonElement>(".sp-tag-remove")!.click();
+        await vi.waitFor(() => expect(errors).toHaveBeenCalledOnce());
+        expect(chips(".sp-detail")).toEqual(["#bug"]);
+      });
+    });
 
     it("offers a composer only when the list response advertises comments", async () => {
       rebuild(async () => identity);

@@ -73,6 +73,7 @@ export const ru: Translations = {
   "popup.textareaAria": "Сообщение",
   "popup.submitHintMac": "⌘+Enter — отправить",
   "popup.submitHintOther": "Ctrl+Enter — отправить",
+  "popup.tagsHint": "Введите #тег, чтобы добавить тег",
   "popup.cancel": "Отмена",
   "popup.submit": "Отправить",
 
@@ -164,6 +165,15 @@ export const ru: Translations = {
   "comments.error": "Не отправлено. Попробуйте ещё раз.",
   "comments.full": "Обсуждение заполнено.",
   "comments.team": "Команда",
+
+  // Custom tags (detail view)
+  "tags.title": "Теги",
+  "tags.placeholder": "Добавить тег...",
+  "tags.add": "Добавить",
+  "tags.remove": "Удалить тег {tag}",
+  "tags.invalid": "Только буквы, цифры, - и _, не более {max} символов.",
+  "tags.full": "Не более {max} тегов.",
+  "tags.error": "Не сохранено. Попробуйте ещё раз.",
 
   // Keyboard shortcuts overlay
   "shortcuts.title": "Горячие клавиши",

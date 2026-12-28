@@ -93,6 +93,7 @@ export class LocalStorageStore implements SitepingStore {
     generateId: () => this.generateId(),
     // `load` revives comment dates like the record's own.
     comments: true,
+    tags: true,
   });
 
   constructor(options?: LocalStorageStoreOptions) {
@@ -181,6 +182,10 @@ export class LocalStorageStore implements SitepingStore {
 
   updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord> {
     return this.engine.updateFeedback(id, data);
+  }
+
+  updateFeedbackTags(id: string, tags: string[]): Promise<FeedbackRecord> {
+    return this.engine.updateFeedbackTags(id, tags);
   }
 
   deleteFeedback(id: string): Promise<void> {

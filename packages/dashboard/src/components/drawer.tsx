@@ -135,6 +135,13 @@ export function Drawer({
         <div className="spd-drawer-scroll">
           <EvidenceCard record={record} />
           <p className="spd-message">{record.message}</p>
+          {record.tags?.length ? (
+            <ul className="spd-tags">
+              {record.tags.map((tag) => (
+                <li key={tag} className="spd-tag">{`#${tag}`}</li>
+              ))}
+            </ul>
+          ) : null}
           <dl className="spd-meta-grid">
             <dt className="spd-meta-label">{t("drawer.author")}</dt>
             <dd className="spd-meta-value">

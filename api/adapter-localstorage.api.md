@@ -41,6 +41,7 @@ export class LocalStorageStore implements SitepingStore {
     private persist;
     private unread;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    updateFeedbackTags(id: string, tags: string[]): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
 
@@ -59,6 +60,7 @@ export interface SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    updateFeedbackTags?(id: string, tags: string[]): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
 
@@ -235,6 +237,7 @@ interface FeedbackCreateInput {
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -279,6 +282,7 @@ interface FeedbackRecord {
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
+    tags?: null | string[] | undefined;
     type: FeedbackType;
     updatedAt: Date;
     url: string;

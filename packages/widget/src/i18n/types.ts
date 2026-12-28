@@ -72,6 +72,7 @@ export interface Translations {
   "popup.textareaAria": string;
   "popup.submitHintMac": string;
   "popup.submitHintOther": string;
+  "popup.tagsHint": string;
   "popup.ariaLabel": string;
   "popup.cancel": string;
   "popup.submit": string;
@@ -171,6 +172,15 @@ export interface Translations {
   "comments.full": string;
   /** Badge on a reply from the project team. */
   "comments.team": string;
+
+  // Custom tags (detail view)
+  "tags.title": string;
+  "tags.placeholder": string;
+  "tags.add": string;
+  "tags.remove": string;
+  "tags.invalid": string;
+  "tags.full": string;
+  "tags.error": string;
 
   // Keyboard shortcuts overlay
   "shortcuts.title": string;

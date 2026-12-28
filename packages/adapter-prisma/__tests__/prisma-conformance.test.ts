@@ -144,6 +144,11 @@ describe(`PrismaStore on ${provider}, Prisma ${prismaMajor}`, () => {
     { caseInsensitiveSearch: searchIgnoresCase },
   );
 
+  // The suite skips its tag cases on a store without the method.
+  it("finds the tags column on the generated client", () => {
+    expect(new PrismaStore(prisma).updateFeedbackTags).toBeTypeOf("function");
+  });
+
   it("reads annotations in submission order, even once a row has moved on disk", async () => {
     await prisma.sitepingAnnotation.deleteMany({ where: {} });
     await prisma.sitepingFeedback.deleteMany({ where: {} });

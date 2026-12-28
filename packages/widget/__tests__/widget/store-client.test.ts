@@ -496,10 +496,10 @@ describe("StoreClient", () => {
 
     it("advertises comments exactly when the store implements addComment", async () => {
       vi.mocked(store.getFeedbacks).mockResolvedValue({ feedbacks: [], total: 0 });
-      expect((await client.getFeedbacks("p")).capabilities).toEqual({ comments: false });
+      expect((await client.getFeedbacks("p")).capabilities).toEqual({ comments: false, tags: false });
 
       const threaded = new StoreClient(new MemoryStore(), "p");
-      expect((await threaded.getFeedbacks("p")).capabilities).toEqual({ comments: true });
+      expect((await threaded.getFeedbacks("p")).capabilities).toEqual({ comments: true, tags: true });
     });
 
     it("serializes a thread like the HTTP handler: ISO dates, no clientId", async () => {
@@ -558,6 +558,30 @@ describe("StoreClient", () => {
 
     it("refuses a reply when the store keeps no comments", async () => {
       await expect(client.addComment("fb-1", reply)).rejects.toBeInstanceOf(SitepingError);
+    });
+  });
+
+  describe("tags", () => {
+    const tagged = { ...samplePayload, message: "The #header is off #bug", tags: ["header", "bug"] };
+
+    it("records the tags, without those closing the message, then replaces them", async () => {
+      const threaded = new StoreClient(new MemoryStore(), "test-project");
+      const created = await threaded.sendFeedback(tagged);
+      expect(created).toMatchObject({ message: "The #header is off", tags: ["header", "bug"] });
+
+      const updated = await threaded.updateTags(created.id, ["bug", "#UI"]);
+
+      expect(updated).toMatchObject({ message: "The #header is off", tags: ["bug", "ui"] });
+      expect((await threaded.getFeedbacks("test-project")).feedbacks[0]?.tags).toEqual(["bug", "ui"]);
+    });
+
+    it("keeps the message whole on a store without tags, and refuses to edit them", async () => {
+      vi.mocked(store.createFeedback).mockResolvedValue(makeFeedbackRecord());
+      await client.sendFeedback(tagged);
+      const input = vi.mocked(store.createFeedback).mock.calls[0]?.[0];
+      expect(input?.message).toBe(tagged.message);
+      expect(input).not.toHaveProperty("tags");
+      await expect(client.updateTags("fb-1", ["ui"])).rejects.toBeInstanceOf(SitepingError);
     });
   });
 

@@ -58,6 +58,7 @@ export interface FeedbackCreateInput {
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
     status: FeedbackStatus;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -79,6 +80,7 @@ export interface FeedbackPayload {
     projectName: string;
     screenshotDataUrl?: null | string | undefined;
     screenshotRegion?: ScreenshotRegion | null | undefined;
+    tags?: string[] | undefined;
     type: FeedbackType;
     url: string;
     urlPattern?: null | string | undefined;
@@ -101,6 +103,7 @@ export interface FeedbackRecord {
     screenshotRegion: ScreenshotRegion | null;
     screenshotUrl: null | string;
     status: FeedbackStatus;
+    tags?: null | string[] | undefined;
     type: FeedbackType;
     updatedAt: Date;
     url: string;
@@ -173,6 +176,8 @@ export class PrismaStore implements SitepingStore {
     private readonly screenshotStorage;
     private storedScreenshotUrls;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    readonly updateFeedbackTags?: (id: string, tags: string[]) => Promise<FeedbackRecord>;
+    private updateRow;
     private uploadScreenshot;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
@@ -237,6 +242,7 @@ export interface SitepingStore {
     findByClientId(clientId: string): Promise<FeedbackRecord | null>;
     getFeedbacks(query: FeedbackQuery): Promise<FeedbackPage>;
     updateFeedback(id: string, data: FeedbackUpdateInput): Promise<FeedbackRecord>;
+    updateFeedbackTags?(id: string, tags: string[]): Promise<FeedbackRecord>;
     verifyProjectOwnership(id: string, projectName: string): Promise<boolean>;
 }
 

@@ -74,6 +74,7 @@ export const de: Translations = {
   "popup.textareaAria": "Feedbacknachricht",
   "popup.submitHintMac": "⌘+Enter zum Senden",
   "popup.submitHintOther": "Strg+Enter zum Senden",
+  "popup.tagsHint": "#Tag eingeben, um ein Tag hinzuzufügen",
   "popup.cancel": "Abbrechen",
   "popup.submit": "Senden",
 
@@ -165,6 +166,15 @@ export const de: Translations = {
   "comments.error": "Nicht gesendet. Versuch es noch einmal.",
   "comments.full": "Dieser Verlauf ist voll.",
   "comments.team": "Team",
+
+  // Custom tags (detail view)
+  "tags.title": "Tags",
+  "tags.placeholder": "Tag hinzufügen...",
+  "tags.add": "Hinzufügen",
+  "tags.remove": "Tag {tag} entfernen",
+  "tags.invalid": "Nur Buchstaben, Ziffern, - und _, höchstens {max} Zeichen.",
+  "tags.full": "Höchstens {max} Tags.",
+  "tags.error": "Nicht gespeichert. Versuch es noch einmal.",
 
   // Keyboard shortcuts overlay
   "shortcuts.title": "Tastenkürzel",
