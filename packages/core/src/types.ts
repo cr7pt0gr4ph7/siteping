@@ -343,7 +343,8 @@ export interface SitepingBaseConfig {
    * be read (the function throws, or the value isn't a JSON object) is
    * reported on the console and left out: the feedback is sent all the same.
    *
-   * The server decides what it keeps (`beforeCreate`), and the store refuses
+   * Over HTTP, the server stores only what its handler's `context` option
+   * keeps, nothing by default. The store refuses
    * a context over its `maxContextBytes` (16 KiB by default) together with
    * its feedback, so keep it small. Every reader of the feedback may see it:
    * put no secret in it.
@@ -699,8 +700,10 @@ export interface FeedbackCreateInput {
   diagnostics?: DiagnosticsSnapshot | null | undefined;
   /**
    * Application-specific data attached by the host (`SitepingConfig.context`)
-   * or by the server (`beforeCreate`): any JSON object. Over HTTP it is
-   * untrusted client input, so a store bounds its size (`createContextGuard`)
+   * or by the server: any JSON object. Already filtered: over HTTP,
+   * `createSitepingHandler` keeps only what its `context` option lets
+   * through, and a route of your own does it with `createContextFilter`. So a
+   * store saves it as it is, but bounds its size (`createContextGuard`)
    * before processing it and refuses one too large with
    * `StoreValueTooLongError`. A backend without a JSON type stores it as a
    * serialized JSON string.

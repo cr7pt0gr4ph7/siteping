@@ -117,7 +117,7 @@ export const screenshotRegionSchema = z.object({
 
 // Application-specific data: an object with any content, which came out of
 // `JSON.parse`, so its values are JSON and not walked here. The store bounds
-// its size and depth, after `beforeCreate` decided what to keep of it.
+// its size and depth, after the handler's `context` option decided what to keep.
 const contextSchema = z.record(z.string(), z.unknown()) as unknown as zod.z.ZodType<FeedbackContext>;
 
 // Restrict to URL-safe identifiers. The widget generates UUIDs (or a

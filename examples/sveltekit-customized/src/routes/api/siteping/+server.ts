@@ -17,7 +17,7 @@ const siteping = () =>
     apiKey: SITEPING_API_KEY,
     // Records which commit each feedback is about. Set here rather than by the
     // widget, so a visitor can't forge it: what the client sent is replaced.
-    beforeCreate: async (input) => ({ ...input, context: { program: await runningVersion() } }),
+    context: async () => ({ program: await runningVersion() }),
   }));
 
 export const GET: RequestHandler = ({ request }) => siteping().GET(request);

@@ -35,13 +35,13 @@ Each feedback records the commit it was sent about, in its `context`:
 - **A build without the repository**, such as in a Docker image, takes the commit from `GIT_COMMIT`: `GIT_COMMIT=$(git rev-parse HEAD) bun run build`. `uncommittedChanges` is then `null`, as unknown. Without git or `GIT_COMMIT`, `commit` is `null` too.
 - **For the tag and the date of the commit too**, call `fullBuildInfo()` instead of `runningVersion()` in the endpoint. Without the repository, they come from `GIT_VERSION` and `GIT_DATE`.
 
-The endpoint adds it in `beforeCreate`, so it is what the server runs: a tab left open across a deployment may still show the previous version. The widget doesn't display it. With the dev server running, read it in the API's response:
+The endpoint sets it in the handler's `context` option, so it is what the server runs: a tab left open across a deployment may still show the previous version. The widget doesn't display it. With the dev server running, read it in the API's response:
 
 ```bash
 curl "http://localhost:5173/api/siteping?projectName=sveltekit-customized-example"
 ```
 
-It needs `@siteping/server` and `@siteping/adapter-memory` releases with the `context` field; earlier ones ignore it. Whoever may list feedback can read it.
+It needs `@siteping/server` and `@siteping/adapter-memory` releases with the `context` field; earlier ones store no context, and `npm run check` rejects the option. Whoever may list feedback can read it.
 
 ## Put it in your own SvelteKit app
 

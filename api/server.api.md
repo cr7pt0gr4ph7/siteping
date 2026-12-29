@@ -76,6 +76,34 @@ export type FeedbackContext = {
     [key: string]: JsonValue;
 };
 
+export type FeedbackContextOutput = {
+    readonly [key: string]: JsonOutput | undefined;
+};
+
+export interface FeedbackContextSchema<Output extends FeedbackContextOutput | null = FeedbackContextOutput | null> {
+    readonly "~standard": {
+        readonly types?: undefined | {
+            readonly input: unknown;
+            readonly output: Output;
+        };
+        readonly validate: (value: unknown) => FeedbackContextSchemaResult<Output> | Promise<FeedbackContextSchemaResult<Output>>;
+        readonly vendor: string;
+        readonly version: 1;
+    };
+}
+
+export type FeedbackContextSchemaResult<Output> = {
+    readonly issues: ReadonlyArray<{
+        readonly message: string;
+        readonly path?: ReadonlyArray<PropertyKey | {
+            readonly key: PropertyKey;
+        }> | undefined;
+    }>;
+} | {
+    readonly issues?: undefined;
+    readonly value: Output;
+};
+
 export interface FeedbackCreateInput {
     annotations: AnnotationCreateInput[];
     authorEmail: string;
@@ -229,7 +257,11 @@ export interface SitepingCapabilities {
     deleteComments?: boolean | undefined;
 }
 
-export type SitepingConfigErrorCode = "CONFIG_API_KEY_REQUIRED" | "CONFIG_MAX_BODY_BYTES_INVALID" | "CONFIG_OWNERSHIP_CHECK_MISSING" | "CONFIG_STORE_MISSING" | "CONFIG_WEBHOOK_TIMEOUT_INVALID";
+export type SitepingConfigErrorCode = "CONFIG_API_KEY_REQUIRED" | "CONFIG_CONTEXT_INVALID" | "CONFIG_MAX_BODY_BYTES_INVALID" | "CONFIG_OWNERSHIP_CHECK_MISSING" | "CONFIG_STORE_MISSING" | "CONFIG_WEBHOOK_TIMEOUT_INVALID";
+
+export type SitepingContextFilter<Principal> = "unchecked" | FeedbackContextSchema | {
+    filter(clientContext: FeedbackContext | null, context: SitepingRequestContext<Principal>): FeedbackContextOutput | Promise<FeedbackContextOutput | null> | null;
+}["filter"];
 
 export interface SitepingCreatedComment extends CommentRecord {
     projectName: string;
@@ -256,6 +288,7 @@ export interface SitepingHandlerBaseOptions<Principal> {
     allowedOrigins?: ReadonlyArray<string> | undefined;
     beforeComment?(input: CommentPayload, context: SitepingRequestContext<Principal>): CommentPayload | Promise<CommentPayload>;
     beforeCreate?(input: FeedbackCreateInput, context: SitepingRequestContext<Principal>): FeedbackCreateInput | Promise<FeedbackCreateInput>;
+    context?: SitepingContextFilter<Principal> | undefined;
     describeError?(error: unknown): string | undefined;
     hooks?: SitepingLifecycleHooks<Principal>;
     logger?: SitepingLogger | undefined;
@@ -499,6 +532,8 @@ type FeedbackUpdateInput = {
     resolvedAt: null;
     status: OpenFeedbackStatus;
 };
+
+type JsonOutput = FeedbackContextOutput | boolean | null | number | readonly JsonOutput[] | string;
 
 type JsonValue = JsonValue[] | boolean | null | number | string | {
     [key: string]: JsonValue;

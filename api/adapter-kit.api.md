@@ -28,6 +28,7 @@ Runtime exports (ESM and CJS):
 - `buildFeedbackRecord: function`
 - `clampPagination: function`
 - `createCollectionStore: function`
+- `createContextFilter: function`
 - `createContextGuard: function`
 - `flattenAnnotation: function`
 - `isClosedStatus: function`
@@ -208,6 +209,34 @@ export const FEEDBACK_TYPES: readonly [
 
 export type FeedbackContext = {
     [key: string]: JsonValue;
+};
+
+export type FeedbackContextOutput = {
+    readonly [key: string]: JsonOutput | undefined;
+};
+
+export interface FeedbackContextSchema<Output extends FeedbackContextOutput | null = FeedbackContextOutput | null> {
+    readonly "~standard": {
+        readonly types?: undefined | {
+            readonly input: unknown;
+            readonly output: Output;
+        };
+        readonly validate: (value: unknown) => FeedbackContextSchemaResult<Output> | Promise<FeedbackContextSchemaResult<Output>>;
+        readonly vendor: string;
+        readonly version: 1;
+    };
+}
+
+export type FeedbackContextSchemaResult<Output> = {
+    readonly issues: ReadonlyArray<{
+        readonly message: string;
+        readonly path?: ReadonlyArray<PropertyKey | {
+            readonly key: PropertyKey;
+        }> | undefined;
+    }>;
+} | {
+    readonly issues?: undefined;
+    readonly value: Output;
 };
 
 export interface FeedbackCreateInput {
@@ -465,6 +494,10 @@ export function createCollectionStore(backend: CollectionStoreBackend & {
 
 export function createCollectionStore(backend: CollectionStoreBackend): CollectionStore & Required<Pick<SitepingStore, "createFeedbackIfAbsent">>;
 
+export function createContextFilter(schema: FeedbackContextSchema, { onInvalid }?: {
+    onInvalid?: ((error: unknown) => void) | undefined;
+}): (clientContext: unknown) => Promise<FeedbackContext | null>;
+
 export function createContextGuard(maxContextBytes?: number): (context: FeedbackContext | null | undefined) => void;
 
 export function flattenAnnotation(ann: AnnotationPayload): AnnotationCreateInput;
@@ -500,6 +533,8 @@ type CodedError<C extends string = string> = {
 interface CommentPermissions {
     canDelete: boolean;
 }
+
+type JsonOutput = FeedbackContextOutput | boolean | null | number | readonly JsonOutput[] | string;
 
 type Prettify<T> = {
     [K in keyof T]: T[K];

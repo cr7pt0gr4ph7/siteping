@@ -80,6 +80,7 @@ export type {
   SitepingAction,
   SitepingAuthorizationContext,
   SitepingConfigErrorCode,
+  SitepingContextFilter,
   SitepingCreatedComment,
   SitepingDeletionTarget,
   SitepingHandler,

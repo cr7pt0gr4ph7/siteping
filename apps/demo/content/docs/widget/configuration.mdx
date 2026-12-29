@@ -81,7 +81,7 @@ initSiteping({
 - **An object or a function.** The function is called when a feedback is sent, so it describes the page at that moment. With `useSiteping`, a plain object follows re-renders too.
 - **Copied through JSON**, so what JSON can't hold is lost: functions and `undefined` are dropped, a `Date` becomes a string.
 - **Never in the way of a feedback.** When the function throws, or the value isn't an object JSON can hold, the feedback goes out without it and the console gets a warning. An object over the store's limit, 16 KiB by default, is different: the store refuses the whole feedback.
-- **Your server has the last word.** It can validate, strip or add keys before anything is stored: see [filtering the context](/docs/server#filter-the-application-context). It needs a server of protocol 2 or later; an earlier one ignores the field.
+- **Your server has the last word, and keeps nothing by default.** Say which keys to store with its `context` option: see [filtering the context](/docs/server#filter-the-application-context). With a client-side `store`, the context is stored as it is. It needs a server of protocol 2 or later; an earlier one ignores the field.
 
 The widget and the dashboard don't display it. It is in the record: the API's responses, your hooks, the `generic` webhooks and your database. Whoever may list feedback may read it, so put no secret in it.
 

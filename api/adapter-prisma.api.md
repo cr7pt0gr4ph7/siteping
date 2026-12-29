@@ -212,6 +212,8 @@ export { SitepingAuthorizationContext } from "@siteping/server";
 
 export { SitepingConfigErrorCode } from "@siteping/server";
 
+export { SitepingContextFilter } from "@siteping/server";
+
 export { SitepingCreatedComment } from "@siteping/server";
 
 export { SitepingDeletionTarget } from "@siteping/server";
