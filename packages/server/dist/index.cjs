@@ -154,6 +154,63 @@ var ANCHOR_ELEMENT_TAG_MAX = 191;
 var ANCHOR_ELEMENT_ID_MAX = 191;
 var SITEPING_PROTOCOL_VERSION = 2;
 
+// ../core/src/feedback-context.ts
+var DEFAULT_MAX_CONTEXT_BYTES = 16 * 1024;
+var MAX_CONTEXT_DEPTH = 64;
+function isDeeperThan(value, levels) {
+  if (typeof value !== "object" || value === null) return false;
+  if (levels === 0) return true;
+  return Object.values(value).some((item) => isDeeperThan(item, levels - 1));
+}
+function isFeedbackContextSchema(value) {
+  if (typeof value !== "object" && typeof value !== "function" || value === null) return false;
+  const standard = value["~standard"];
+  return typeof standard === "object" && standard !== null && typeof standard.validate === "function";
+}
+function toFeedbackContext(output) {
+  if (output === null || output === void 0) return null;
+  if (typeof output !== "object" || Array.isArray(output)) {
+    throw new TypeError("The context's filter must return a JSON object or null");
+  }
+  if (isDeeperThan(output, MAX_CONTEXT_DEPTH)) return output;
+  return JSON.parse(JSON.stringify(output));
+}
+var MAX_REPORTED_ISSUES = 5;
+var MAX_REPORT_LENGTH = 500;
+function invalidContextError(issues) {
+  const reasons = issues.slice(0, MAX_REPORTED_ISSUES).map(({ message, path }) => {
+    const field = path?.map((segment) => String(typeof segment === "object" ? segment.key : segment)).join(".");
+    return field ? `${field}: ${message}` : message;
+  });
+  return new Error(
+    `The feedback's context doesn't match its schema: ${reasons.join("; ")}`.slice(0, MAX_REPORT_LENGTH)
+  );
+}
+function createContextFilter(schema, { onInvalid } = {}) {
+  return async (clientContext) => {
+    if (clientContext === null || clientContext === void 0) return null;
+    let failure;
+    try {
+      const result = await schema["~standard"].validate(clientContext);
+      if (!result.issues) return toFeedbackContext(result.value);
+      failure = invalidContextError(result.issues);
+    } catch (error) {
+      failure = error;
+    }
+    onInvalid?.(failure);
+    return null;
+  };
+}
+
+// ../core/src/logger.ts
+function warnSafely(logger, message, context) {
+  try {
+    Promise.resolve(logger.warn(message, context)).catch(() => {
+    });
+  } catch {
+  }
+}
+
 // src/constants.ts
 var PROTOCOL_HEADER = "X-Siteping-Protocol";
 var PROTOCOL_HEADER_VALUE = String(SITEPING_PROTOCOL_VERSION);
@@ -290,6 +347,43 @@ function createAccessGate(access) {
       return access.canCommentAsTeam ? await access.canCommentAsTeam(principal, { request, projectName }) === true : canReadAuthorEmail;
     }
   };
+}
+
+// src/context.ts
+function createContextStep(filter, pipeline, logger) {
+  if (filter === void 0) {
+    let warned = false;
+    return async (_scope, clientContext, projectName) => {
+      if (clientContext && !warned) {
+        warned = true;
+        warnSafely(
+          logger?.warn ? logger : console,
+          "[siteping] A feedback's `context` was dropped: createSitepingHandler stores none unless its `context` option says what to keep. Pass a schema or a function, or `() => null` to silence this warning.",
+          { projectName }
+        );
+      }
+      return null;
+    };
+  }
+  if (filter === "unchecked") return async (_scope, clientContext) => clientContext;
+  const report = (scope, projectName, error) => pipeline.logError(scope, "[siteping] Dropped a feedback's context: its filter failed", { error, projectName });
+  if (isFeedbackContextSchema(filter)) {
+    return (scope, clientContext, projectName) => createContextFilter(filter, { onInvalid: (error) => report(scope, projectName, error) })(clientContext);
+  }
+  if (typeof filter === "function") {
+    return async (scope, clientContext, projectName) => {
+      try {
+        return toFeedbackContext(await filter(clientContext, scope.context));
+      } catch (error) {
+        report(scope, projectName, error);
+        return null;
+      }
+    };
+  }
+  throw new SitepingConfigError(
+    "CONFIG_CONTEXT_INVALID",
+    '[siteping] createSitepingHandler: `context` must be a Standard Schema (zod 3.24+, valibot\u2026), a function or "unchecked".'
+  );
 }
 
 // src/cors.ts
@@ -1032,6 +1126,7 @@ function createFeedbackOperation({
   store,
   pipeline,
   notify,
+  filterContext,
   beforeCreate,
   onCreated
 }) {
@@ -1053,7 +1148,11 @@ function createFeedbackOperation({
     }
     let input;
     try {
-      const validated = toCreateInput(payload.value);
+      const { context = null, ...payloadInput } = toCreateInput(payload.value);
+      const validated = {
+        ...payloadInput,
+        context: await filterContext(scope, context, payload.value.projectName)
+      };
       input = beforeCreate ? await beforeCreate(validated, scope.context) : validated;
       const refusal = await pipeline.authorize(scope, { action: "create", projectName: input.projectName });
       if (refusal) return refusal;
@@ -1565,6 +1664,7 @@ function createSitepingHandler(options) {
     allowedOrigins,
     webhooks,
     waitUntil,
+    context,
     beforeCreate,
     beforeComment,
     presentFeedback,
@@ -1616,6 +1716,7 @@ function createSitepingHandler(options) {
         store,
         pipeline,
         notify,
+        filterContext: createContextStep(context, pipeline, customLogger),
         beforeCreate,
         // Bound so hooks written as class methods keep their `this`.
         onCreated: hooks.onCreated?.bind(hooks)

@@ -11,7 +11,7 @@ import {
   normalizeBaseUrl,
   safeDecodeURIComponent,
   warnUnlessHttps
-} from "./chunk-O6NHTIHG.js";
+} from "./chunk-GXTZOOYB.js";
 
 // src/constants/cloudflare-images.ts
 var CLOUDFLARE_API_BASE_URL = "https://api.cloudflare.com/client/v4";

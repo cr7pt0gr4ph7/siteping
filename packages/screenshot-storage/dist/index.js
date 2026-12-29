@@ -26,7 +26,7 @@ import {
 } from "./chunk-PHQTMFTE.js";
 import {
   createPublicUrlMapping
-} from "./chunk-BNEOPJSD.js";
+} from "./chunk-YFTDMWM6.js";
 import {
   INVALID_SCREENSHOT_CODE,
   ObjectStoreRequestError,
@@ -39,7 +39,7 @@ import {
 import {
   safeDecodeURIComponent,
   warnSafely
-} from "./chunk-O6NHTIHG.js";
+} from "./chunk-GXTZOOYB.js";
 
 // src/core/data-url.ts
 var InvalidScreenshotError = class extends Error {

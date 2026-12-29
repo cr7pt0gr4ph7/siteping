@@ -2,7 +2,7 @@
 
 The packages of the branch [`dev`](https://github.com/cr7pt0gr4ph7/siteping/tree/dev), built and packed as they would be published to npm. Nothing here is written by hand; change `dev` and build again.
 
-Built from commit [`ebeb8b9d3fafff4e67054381af727445c85119b5`](https://github.com/cr7pt0gr4ph7/siteping/commit/ebeb8b9d3fafff4e67054381af727445c85119b5).
+Built from commit [`92d22ec1e347567f0789ac5610e96fb64b45cfe4`](https://github.com/cr7pt0gr4ph7/siteping/commit/92d22ec1e347567f0789ac5610e96fb64b45cfe4).
 
 ## Use a package
 

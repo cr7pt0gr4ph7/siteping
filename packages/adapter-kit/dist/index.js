@@ -21,7 +21,7 @@ import {
   toFeedbackUpdate,
   toStorableText,
   toStorableValue
-} from "./chunk-SJZPERU7.js";
+} from "./chunk-NDWS4O2Z.js";
 
 // ../core/src/feedback-context.ts
 var DEFAULT_MAX_CONTEXT_BYTES = 16 * 1024;
@@ -49,6 +49,40 @@ function createContextGuard(maxContextBytes = DEFAULT_MAX_CONTEXT_BYTES) {
         `The feedback's context takes ${bytes} bytes, more than the store's \`maxContextBytes\` (${maxContextBytes})`
       );
     }
+  };
+}
+function toFeedbackContext(output) {
+  if (output === null || output === void 0) return null;
+  if (typeof output !== "object" || Array.isArray(output)) {
+    throw new TypeError("The context's filter must return a JSON object or null");
+  }
+  if (isDeeperThan(output, MAX_CONTEXT_DEPTH)) return output;
+  return JSON.parse(JSON.stringify(output));
+}
+var MAX_REPORTED_ISSUES = 5;
+var MAX_REPORT_LENGTH = 500;
+function invalidContextError(issues) {
+  const reasons = issues.slice(0, MAX_REPORTED_ISSUES).map(({ message, path }) => {
+    const field = path?.map((segment) => String(typeof segment === "object" ? segment.key : segment)).join(".");
+    return field ? `${field}: ${message}` : message;
+  });
+  return new Error(
+    `The feedback's context doesn't match its schema: ${reasons.join("; ")}`.slice(0, MAX_REPORT_LENGTH)
+  );
+}
+function createContextFilter(schema, { onInvalid } = {}) {
+  return async (clientContext) => {
+    if (clientContext === null || clientContext === void 0) return null;
+    let failure;
+    try {
+      const result = await schema["~standard"].validate(clientContext);
+      if (!result.issues) return toFeedbackContext(result.value);
+      failure = invalidContextError(result.issues);
+    } catch (error) {
+      failure = error;
+    }
+    onInvalid?.(failure);
+    return null;
   };
 }
 
@@ -271,6 +305,7 @@ export {
   buildFeedbackRecord,
   clampPagination,
   createCollectionStore,
+  createContextFilter,
   createContextGuard,
   flattenAnnotation,
   isClosedStatus,

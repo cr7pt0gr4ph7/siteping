@@ -6,7 +6,7 @@ import {
   isStorePersistence,
   isStoreValueTooLong,
   toStorableText
-} from "./chunk-SJZPERU7.js";
+} from "./chunk-NDWS4O2Z.js";
 
 // ../core/src/testing.ts
 import { beforeEach, describe, expect, it } from "vitest";

@@ -67,7 +67,7 @@ export type SitepingClientError = SitepingNetworkError | SitepingValidationError
  */
 export declare function isSitepingError(error: unknown): error is SitepingClientError;
 /** Stable codes of the errors a handler factory throws for options it cannot run with. */
-export type SitepingConfigErrorCode = "CONFIG_STORE_MISSING" | "CONFIG_MAX_BODY_BYTES_INVALID" | "CONFIG_OWNERSHIP_CHECK_MISSING" | "CONFIG_WEBHOOK_TIMEOUT_INVALID" | "CONFIG_API_KEY_REQUIRED";
+export type SitepingConfigErrorCode = "CONFIG_STORE_MISSING" | "CONFIG_MAX_BODY_BYTES_INVALID" | "CONFIG_OWNERSHIP_CHECK_MISSING" | "CONFIG_CONTEXT_INVALID" | "CONFIG_WEBHOOK_TIMEOUT_INVALID" | "CONFIG_API_KEY_REQUIRED";
 /**
  * Thrown by `createSitepingHandler` while it is created, never per request,
  * when its options cannot run safely. The message says how to fix it; branch

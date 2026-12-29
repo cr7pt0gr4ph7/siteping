@@ -8,7 +8,7 @@ import {
 } from "./chunk-PHQTMFTE.js";
 import {
   createPublicUrlMapping
-} from "./chunk-BNEOPJSD.js";
+} from "./chunk-YFTDMWM6.js";
 import {
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_NOT_FOUND,
@@ -17,7 +17,7 @@ import {
 } from "./chunk-WP4ENUYO.js";
 import {
   normalizeBaseUrl
-} from "./chunk-O6NHTIHG.js";
+} from "./chunk-GXTZOOYB.js";
 
 // src/constants/s3.ts
 var SIGV4_ALGORITHM = "AWS4-HMAC-SHA256";
