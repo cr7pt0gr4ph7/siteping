@@ -288,7 +288,7 @@ describe("createSitepingHandler", () => {
     describe("context", () => {
       const context = { version: "4.2.0", flags: ["beta"] };
       const post = (options: Parameters<typeof createSitepingHandler>[0], body: object) =>
-        createSitepingHandler(options).POST(
+        createSitepingHandler({ context: "unchecked", ...options }).POST(
           new Request("http://localhost/api/siteping", {
             method: "POST",
             body: JSON.stringify({ ...validPayloadNoAnnotations, ...body }),

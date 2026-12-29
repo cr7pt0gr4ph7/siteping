@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  createContextFilter,
   createContextGuard,
   DEFAULT_MAX_CONTEXT_BYTES,
   type FeedbackContext,
+  type FeedbackContextSchema,
+  type FeedbackContextSchemaResult,
   isStoreValueTooLong,
   MAX_CONTEXT_DEPTH,
+  toFeedbackContext,
 } from "../src/index.js";
 
 /** A context whose JSON takes exactly `bytes` bytes. */
@@ -62,4 +66,66 @@ describe("createContextGuard", () => {
       expect(() => createContextGuard(limit)).toThrow(RangeError);
     },
   );
+});
+
+describe("createContextFilter", () => {
+  const schema = (validate: () => FeedbackContextSchemaResult<{ version: string }>): FeedbackContextSchema => ({
+    "~standard": { version: 1, vendor: "test", validate },
+  });
+
+  it("gives the schema's output, and null for no context without asking the schema", async () => {
+    const validate = vi.fn(() => ({ value: { version: "1" } }));
+    const filter = createContextFilter(schema(validate));
+
+    expect(await filter(null)).toBeNull();
+    expect(await filter(undefined)).toBeNull();
+    expect(validate).not.toHaveBeenCalled();
+    expect(await filter({ version: "1", admin: true })).toEqual({ version: "1" });
+  });
+
+  it("gives null for a context the schema refuses, and reports a bounded error", async () => {
+    const onInvalid = vi.fn();
+    const issues = [{ message: "Required", path: ["a", { key: 0 }, "b"] }, { message: "x".repeat(10_000) }];
+
+    expect(
+      await createContextFilter(
+        schema(() => ({ issues })),
+        { onInvalid },
+      )({}),
+    ).toBeNull();
+    expect(await createContextFilter(schema(() => ({ issues })))({})).toBeNull();
+
+    const message = String((onInvalid.mock.calls[0] as [Error])[0].message);
+    expect(message).toContain("a.0.b: Required; xxx");
+    expect(message).toHaveLength(500);
+  });
+
+  it("gives null and reports the error when the schema throws", async () => {
+    const onInvalid = vi.fn();
+    const error = new Error("broken schema");
+    const filter = createContextFilter(
+      schema(() => {
+        throw error;
+      }),
+      { onInvalid },
+    );
+
+    expect(await filter({})).toBeNull();
+    expect(onInvalid).toHaveBeenCalledWith(error);
+  });
+});
+
+describe("toFeedbackContext", () => {
+  it("leaves out undefined keys, and keeps a `__proto__` key as data", () => {
+    const context = toFeedbackContext({ a: 1, b: undefined, ...{ c: { d: undefined } } });
+    expect(context).toStrictEqual({ a: 1, c: {} });
+
+    const odd = JSON.parse('{"__proto__":{"admin":true}}') as FeedbackContext;
+    expect(Object.keys(toFeedbackContext(odd) ?? {})).toEqual(["__proto__"]);
+  });
+
+  it("hands one nested too deep on, for the store's guard to refuse", () => {
+    const deep = nested(100_000);
+    expect(toFeedbackContext(deep)).toBe(deep);
+  });
 });

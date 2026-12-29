@@ -114,7 +114,7 @@ initSiteping({
 - **Un objet ou une fonction.** La fonction est appelée à l'envoi d'un feedback : elle décrit donc la page à ce moment-là. Avec `useSiteping`, un simple objet suit aussi les re-rendus.
 - **Copié à travers JSON**, donc ce que JSON ne sait pas porter est perdu : les fonctions et `undefined` disparaissent, une `Date` devient une chaîne.
 - **Jamais un obstacle à un feedback.** Quand la fonction lève, ou que la valeur n'est pas un objet que JSON sait porter, le feedback part sans elle et la console reçoit un avertissement. Un objet au-delà de la limite du store, 16 Kio par défaut, est un autre cas : le store refuse le feedback entier.
-- **Votre serveur a le dernier mot.** Il peut valider, retirer ou ajouter des clés avant tout enregistrement : voir [filtrer le contexte](/fr/docs/server#filtrer-le-contexte-applicatif). Il faut un serveur du protocole 2 ou ultérieur ; un plus ancien ignore le champ.
+- **Votre serveur a le dernier mot, et ne garde rien par défaut.** Dites quelles clés enregistrer avec son option `context` : voir [filtrer le contexte](/fr/docs/server#filtrer-le-contexte-applicatif). Avec un `store` côté client, le contexte est enregistré tel quel. Il faut un serveur du protocole 2 ou ultérieur ; un plus ancien ignore le champ.
 
 Le widget et le dashboard ne l'affichent pas. Il est dans l'enregistrement : les réponses de l'API, vos hooks, les webhooks `generic` et votre base. Quiconque peut lister les feedbacks peut le lire : n'y mettez aucun secret.
 

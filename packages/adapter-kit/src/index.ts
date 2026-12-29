@@ -17,6 +17,9 @@
  *    JSDoc on `SitepingStore` documents the exact error contract — a
  *    repeated `clientId` makes `createFeedback` throw `StoreDuplicateError`.
  *
+ * A store saves the `context` it is given: `createSitepingHandler` filters the
+ * client's. An HTTP route of your own does it with {@link createContextFilter}.
+ *
  * Either way, verify with the conformance suite from
  * `@siteping/adapter-kit/testing`:
  *
@@ -50,6 +53,9 @@ export type {
   ConsoleDiagnosticLevel,
   DiagnosticsSnapshot,
   FeedbackContext,
+  FeedbackContextOutput,
+  FeedbackContextSchema,
+  FeedbackContextSchemaResult,
   FeedbackCreateInput,
   FeedbackCreateOutcome,
   FeedbackListPermissions,
@@ -88,6 +94,7 @@ export {
   CONSOLE_DIAGNOSTIC_LEVELS,
   clampPagination,
   createCollectionStore,
+  createContextFilter,
   createContextGuard,
   DEFAULT_MAX_CONTEXT_BYTES,
   DEFAULT_PAGE_LIMIT,

@@ -53,7 +53,7 @@ describe("createSitepingHandler — any store", () => {
 
   it("stores every optional field a submission carries, and serves the page filters and pages", async () => {
     const store = new MemoryStore();
-    const handler = createSitepingHandler({ store });
+    const handler = createSitepingHandler({ store, context: "unchecked" });
     const now = "2026-09-29T10:00:00.000Z";
     const extras = {
       screenshotDataUrl: "data:image/jpeg;base64,/9j/4AAQ",
@@ -106,7 +106,7 @@ describe("createSitepingHandler — any store", () => {
   it("answers 422 to a context over the store's limit or nested too deep, and stores nothing", async () => {
     const store = createContextLimitedStore(100);
     const logger = { error: vi.fn() };
-    const handler = createSitepingHandler({ store, logger });
+    const handler = createSitepingHandler({ store, logger, context: "unchecked" });
     const deep = `{"a":${"[".repeat(500_000)}${"]".repeat(500_000)}}`;
     const { context: _, ...payload } = { ...validPayloadNoAnnotations, context: null };
 
